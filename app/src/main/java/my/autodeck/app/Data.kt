@@ -39,7 +39,10 @@ data class Expense(
     val receipt: String = ""
 )
 
+data class Place(val id: Long, val name: String, val query: String)
+
 object Store {
+    val places = mutableStateListOf<Place>()
     val trips = mutableStateListOf<Trip>()
     val visits = mutableStateListOf<Visit>()
     val expenses = mutableStateListOf<Expense>()
@@ -72,6 +75,12 @@ object Store {
                         j.optDouble("m"), j.optString("p", "client"), j.optString("n", "")
                     )
                 )
+            }
+            places.clear()
+            val pa = o.optJSONArray("places") ?: JSONArray()
+            for (i in 0 until pa.length()) {
+                val j = pa.getJSONObject(i)
+                places.add(Place(j.optLong("id"), j.optString("n", ""), j.optString("q", "")))
             }
             visits.clear()
             val va = o.optJSONArray("visits") ?: JSONArray()
@@ -119,6 +128,15 @@ object Store {
                 ta.put(j)
             }
             o.put("trips", ta)
+            val pa = JSONArray()
+            for (pl in places) {
+                val j = JSONObject()
+                j.put("id", pl.id)
+                j.put("n", pl.name)
+                j.put("q", pl.query)
+                pa.put(j)
+            }
+            o.put("places", pa)
             val va = JSONArray()
             for (v in visits) {
                 val j = JSONObject()

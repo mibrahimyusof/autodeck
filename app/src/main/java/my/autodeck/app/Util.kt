@@ -3,7 +3,9 @@ package my.autodeck.app
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.location.Location
 import android.location.LocationManager
 import androidx.core.content.ContextCompat
@@ -29,6 +31,9 @@ private val en = mapOf(
     "rate_help" to "Use the rate your employer or client pays you.",
     "data_help" to "All data stays on this phone.", "enter_place" to "Enter a place name first.",
     "enter_amount" to "Enter an amount first.", "receipt" to "Add receipt photo", "receipt_ok" to "Receipt attached", "view" to "View receipt", "close" to "Close",
+    "navigate" to "Navigate", "where_to" to "Where to? (place or address)", "gmaps" to "Google Maps", "waze" to "Waze",
+    "save_place" to "Save place", "saved" to "Saved places", "track_too" to "Track this trip for mileage", "no_places" to "No saved places yet.", "go" to "Go",
+    "enter_dest" to "Enter a destination first.",
     "perm" to "Location permission is needed to track a trip."
 )
 
@@ -47,6 +52,9 @@ private val ms = mapOf(
     "rate_help" to "Guna kadar yang dibayar majikan atau pelanggan anda.",
     "data_help" to "Semua data kekal pada telefon ini.", "enter_place" to "Masukkan nama tempat dahulu.",
     "enter_amount" to "Masukkan jumlah dahulu.", "receipt" to "Tambah gambar resit", "receipt_ok" to "Resit dilampirkan", "view" to "Lihat resit", "close" to "Tutup",
+    "navigate" to "Navigasi", "where_to" to "Ke mana? (tempat atau alamat)", "gmaps" to "Google Maps", "waze" to "Waze",
+    "save_place" to "Simpan tempat", "saved" to "Tempat disimpan", "track_too" to "Jejak perjalanan ini untuk tuntutan", "no_places" to "Belum ada tempat disimpan.", "go" to "Pergi",
+    "enter_dest" to "Masukkan destinasi dahulu.",
     "perm" to "Kebenaran lokasi diperlukan untuk menjejak perjalanan."
 )
 
@@ -182,4 +190,27 @@ fun shareCsv(ctx: Context) {
     i.putExtra(Intent.EXTRA_STREAM, uri)
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     ctx.startActivity(Intent.createChooser(i, "Autodeck CSV"))
+}
+
+fun openNav(ctx: Context, app: String, query: String) {
+    val q = Uri.encode(query)
+    val web = if (app == "waze") "https://waze.com/ul?q=$q&navigate=yes"
+    else "https://www.google.com/maps/dir/?api=1&destination=$q&travelmode=driving"
+    val i = if (app == "waze") {
+        Intent(Intent.ACTION_VIEW, Uri.parse(web))
+    } else {
+        Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q")).setPackage("com.google.android.apps.maps")
+    }
+    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        ctx.startActivity(i)
+    } catch (e: ActivityNotFoundException) {
+        val w = Intent(Intent.ACTION_VIEW, Uri.parse(web))
+        w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            ctx.startActivity(w)
+        } catch (e2: ActivityNotFoundException) {
+            // no browser or maps app installed
+        }
+    }
 }

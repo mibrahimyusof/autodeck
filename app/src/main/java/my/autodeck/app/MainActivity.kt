@@ -94,8 +94,9 @@ fun App() {
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     0 -> TripsScreen()
-                    1 -> SitesScreen()
-                    2 -> ExpensesScreen()
+                    1 -> NavScreen()
+                    2 -> SitesScreen()
+                    3 -> ExpensesScreen()
                     else -> SettingsScreen()
                 }
             }
@@ -107,7 +108,7 @@ fun App() {
 @Composable
 fun NavBar(tab: Int, onTab: (Int) -> Unit) {
     val p = LocalPal.current
-    val names = listOf(tr("trips"), tr("sites"), tr("expenses"), tr("settings"))
+    val names = listOf(tr("trips"), tr("navigate"), tr("sites"), tr("expenses"), tr("settings"))
     Row(
         Modifier.fillMaxWidth().background(p.card).padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
@@ -118,13 +119,13 @@ fun NavBar(tab: Int, onTab: (Int) -> Unit) {
                 Modifier.clip(RoundedCornerShape(50))
                     .background(if (on) Green else Color.Transparent)
                     .clickable { onTab(i) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     n,
                     color = if (on) GreenText else p.sub,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -560,6 +561,86 @@ fun SettingsScreen() {
                 Pill(tr("export"), true, Modifier.fillMaxWidth()) { shareCsv(ctx) }
                 Pill(tr("share"), false, Modifier.fillMaxWidth()) { shareText(ctx, summaryText()) }
                 Msg(tr("data_help"))
+            }
+        }
+    }
+}
+
+
+@Composable
+fun NavScreen() {
+    val ctx = LocalContext.current
+    val p = LocalPal.current
+    var dest by remember { mutableStateOf("") }
+    var track by remember { mutableStateOf(true) }
+    var warn by remember { mutableStateOf("") }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> }
+
+    fun go(app: String, q: String) {
+        if (q.isBlank()) {
+            warn = tr("enter_dest")
+            return
+        }
+        warn = ""
+        if (track && !Store.running) {
+            if (hasLocationPermission(ctx)) {
+                startTrip(ctx, "client")
+            } else {
+                launcher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+                return
+            }
+        }
+        openNav(ctx, app, q.trim())
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { Heading(tr("navigate")) }
+        item {
+            Card {
+                Field(dest, { dest = it }, tr("where_to"))
+                Chip(tr("track_too"), track) { track = !track }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(tr("gmaps"), true, Modifier.weight(1f)) { go("gmaps", dest) }
+                    Pill(tr("waze"), true, Modifier.weight(1f)) { go("waze", dest) }
+                }
+                Pill(tr("save_place"), false, Modifier.fillMaxWidth()) {
+                    if (dest.isBlank()) {
+                        warn = tr("enter_dest")
+                    } else {
+                        warn = ""
+                        Store.places.add(Place(System.currentTimeMillis(), dest.trim(), dest.trim()))
+                        Store.save()
+                        dest = ""
+                    }
+                }
+                if (warn.isNotEmpty()) Text(warn, color = Red, fontSize = 13.sp)
+            }
+        }
+        item { Label(tr("saved")) }
+        if (Store.places.isEmpty()) {
+            item { Msg(tr("no_places")) }
+        }
+        items(Store.places.toList(), key = { it.id }) { pl ->
+            Card {
+                Text(pl.name, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(tr("gmaps"), true) { go("gmaps", pl.query) }
+                    Pill(tr("waze"), true) { go("waze", pl.query) }
+                    Pill(tr("delete"), false) {
+                        Store.places.remove(pl)
+                        Store.save()
+                    }
+                }
             }
         }
     }
