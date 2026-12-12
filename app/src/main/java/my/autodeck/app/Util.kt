@@ -37,6 +37,7 @@ private val en = mapOf(
     "nav_start" to "Start", "nav_end" to "End", "nav_next" to "Next turn", "nav_arrive" to "Arrive", "nav_arrived" to "You have arrived",
     "nav_nogps" to "No GPS yet. Step outside and try again.", "nav_search" to "Finding route...", "nav_notfound" to "Place not found.",
     "nav_neterr" to "Could not get a route. Check your internet.", "nav_note" to "Route by OpenStreetMap, no live traffic. Use Google Maps or Waze for traffic.",
+    "split" to "Open beside Autodeck (split screen)", "split_help" to "First put Autodeck in split screen: open Recent apps, tap the Autodeck icon, choose Open in split screen. Then Google Maps or Waze opens in the other half.",
     "perm" to "Location permission is needed to track a trip."
 )
 
@@ -61,6 +62,7 @@ private val ms = mapOf(
     "nav_start" to "Mula", "nav_end" to "Tamat", "nav_next" to "Belokan seterusnya", "nav_arrive" to "Tiba", "nav_arrived" to "Anda telah tiba",
     "nav_nogps" to "Belum ada GPS. Keluar ke kawasan terbuka dan cuba lagi.", "nav_search" to "Mencari laluan...", "nav_notfound" to "Tempat tidak dijumpai.",
     "nav_neterr" to "Tidak dapat laluan. Semak internet anda.", "nav_note" to "Laluan oleh OpenStreetMap, tiada trafik langsung. Guna Google Maps atau Waze untuk trafik.",
+    "split" to "Buka di sebelah Autodeck (skrin dibahagi)", "split_help" to "Letak Autodeck dalam skrin dibahagi dahulu: buka Apl terkini, ketik ikon Autodeck, pilih Buka dalam skrin dibahagi. Kemudian Google Maps atau Waze dibuka di separuh lagi.",
     "perm" to "Kebenaran lokasi diperlukan untuk menjejak perjalanan."
 )
 
@@ -198,7 +200,7 @@ fun shareCsv(ctx: Context) {
     ctx.startActivity(Intent.createChooser(i, "Autodeck CSV"))
 }
 
-fun openNav(ctx: Context, app: String, query: String) {
+fun openNav(ctx: Context, app: String, query: String, split: Boolean = false) {
     val q = Uri.encode(query)
     val web = if (app == "waze") "https://waze.com/ul?q=$q&navigate=yes"
     else "https://www.google.com/maps/dir/?api=1&destination=$q&travelmode=driving"
@@ -208,6 +210,7 @@ fun openNav(ctx: Context, app: String, query: String) {
         Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q")).setPackage("com.google.android.apps.maps")
     }
     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (split) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     try {
         ctx.startActivity(i)
     } catch (e: ActivityNotFoundException) {

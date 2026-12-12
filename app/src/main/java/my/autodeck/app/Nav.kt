@@ -210,6 +210,7 @@ fun NavScreen() {
     val ctx = LocalContext.current
     val p = LocalPal.current
     var dest by remember { mutableStateOf("") }
+    var split by remember { mutableStateOf(true) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ -> }
@@ -243,6 +244,22 @@ fun NavScreen() {
         }
         if (!Store.running) startTrip(ctx, "client")
         planRoute(ctx, q.trim())
+    }
+
+    fun goApp(app: String, q: String) {
+        if (q.isBlank()) return
+        if (hasLocationPermission(ctx)) {
+            if (!Store.running) startTrip(ctx, "client")
+        } else {
+            launcher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+            return
+        }
+        openNav(ctx, app, q.trim(), split)
     }
 
     val r = Nav.route
@@ -384,8 +401,8 @@ fun NavScreen() {
             // bottom
             if (r != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill(tr("gmaps"), false, Modifier.weight(1f)) { openNav(ctx, "gmaps", Nav.destName) }
-                    Pill(tr("waze"), false, Modifier.weight(1f)) { openNav(ctx, "waze", Nav.destName) }
+                    Pill(tr("gmaps"), false, Modifier.weight(1f)) { openNav(ctx, "gmaps", Nav.destName, split) }
+                    Pill(tr("waze"), false, Modifier.weight(1f)) { openNav(ctx, "waze", Nav.destName, split) }
                     Pill(tr("nav_end"), true, Modifier.weight(1f)) { endNav() }
                 }
             } else {
@@ -402,7 +419,13 @@ fun NavScreen() {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(tr("nav_start"), true, Modifier.weight(1f)) { begin(dest) }
+                        Pill(tr("gmaps"), true, Modifier.weight(1f)) { goApp("gmaps", dest) }
+                        Pill(tr("waze"), true, Modifier.weight(1f)) { goApp("waze", dest) }
+                    }
+                    Chip(tr("split"), split) { split = !split }
+                    if (split) Msg(tr("split_help"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(tr("nav_start"), false, Modifier.weight(1f)) { begin(dest) }
                         Pill(tr("save_place"), false, Modifier.weight(1f)) {
                             if (dest.isNotBlank()) {
                                 Store.places.add(Place(System.currentTimeMillis(), dest.trim(), dest.trim()))
