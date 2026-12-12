@@ -38,6 +38,7 @@ private val en = mapOf(
     "nav_nogps" to "No GPS yet. Step outside and try again.", "nav_search" to "Finding route...", "nav_notfound" to "Place not found.",
     "nav_neterr" to "Could not get a route. Check your internet.", "nav_note" to "Route by OpenStreetMap, no live traffic. Use Google Maps or Waze for traffic.",
     "split" to "Open beside Autodeck (split screen)", "split_help" to "First put Autodeck in split screen: open Recent apps, tap the Autodeck icon, choose Open in split screen. Then Google Maps or Waze opens in the other half.",
+    "trip" to "Trip", "ready" to "Ready", "live" to "Live", "in_app" to "In-app map",
     "perm" to "Location permission is needed to track a trip."
 )
 
@@ -63,6 +64,7 @@ private val ms = mapOf(
     "nav_nogps" to "Belum ada GPS. Keluar ke kawasan terbuka dan cuba lagi.", "nav_search" to "Mencari laluan...", "nav_notfound" to "Tempat tidak dijumpai.",
     "nav_neterr" to "Tidak dapat laluan. Semak internet anda.", "nav_note" to "Laluan oleh OpenStreetMap, tiada trafik langsung. Guna Google Maps atau Waze untuk trafik.",
     "split" to "Buka di sebelah Autodeck (skrin dibahagi)", "split_help" to "Letak Autodeck dalam skrin dibahagi dahulu: buka Apl terkini, ketik ikon Autodeck, pilih Buka dalam skrin dibahagi. Kemudian Google Maps atau Waze dibuka di separuh lagi.",
+    "trip" to "Perjalanan", "ready" to "Sedia", "live" to "Langsung", "in_app" to "Peta dalam apl",
     "perm" to "Kebenaran lokasi diperlukan untuk menjejak perjalanan."
 )
 

@@ -11,6 +11,8 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -385,16 +387,42 @@ fun NavScreen() {
                     }
                 }
             } else {
-                Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF0B0B0C))
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(String.format(Locale.US, "%.0f", Store.speedKmh), color = Color(0xFFF2F2F7),
-                        fontSize = 28.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                    Text("KM/H", color = Color(0xFF8E8E93), fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 5.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                                .background(Color(0xFF0B0B0C)).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(tr("speed").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
+                                letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
+                            Row(verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(String.format(Locale.US, "%.0f", Store.speedKmh), color = Color(0xFFF2F2F7),
+                                    fontSize = 52.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                Text("KM/H", color = Color(0xFF8E8E93), fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 10.dp))
+                            }
+                        }
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(p.card).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Label(tr("trip"))
+                            Text(fmtKm(Store.liveMeters) + " km", color = p.text, fontSize = 30.sp,
+                                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            Text("RM " + fmtRm(Store.liveMeters / 1000.0 * Store.rate), color = p.sub, fontSize = 13.sp)
+                        }
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF2F5A47))
+                            .padding(horizontal = 18.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            if (Store.running) tr("tracking") else tr("ready"),
+                            color = Color(0xFF7FB59A), fontSize = 13.sp
+                        )
+                    }
                 }
             }
 
@@ -406,36 +434,55 @@ fun NavScreen() {
                     Pill(tr("nav_end"), true, Modifier.weight(1f)) { endNav() }
                 }
             } else {
-                Card {
-                    Field(dest, { dest = it }, tr("where_to"))
-                    if (Store.places.isNotEmpty()) {
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            for (pl in Store.places.toList()) {
-                                Chip(pl.name, false) { dest = pl.query }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF0B0B0C))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Field(dest, { dest = it }, tr("where_to"))
+                        if (Store.places.isNotEmpty()) {
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                for (pl in Store.places.toList()) {
+                                    Chip(pl.name, false) { dest = pl.query }
+                                }
                             }
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(tr("gmaps"), true, Modifier.weight(1f)) { goApp("gmaps", dest) }
-                        Pill(tr("waze"), true, Modifier.weight(1f)) { goApp("waze", dest) }
-                    }
-                    Chip(tr("split"), split) { split = !split }
-                    if (split) Msg(tr("split_help"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(tr("nav_start"), false, Modifier.weight(1f)) { begin(dest) }
-                        Pill(tr("save_place"), false, Modifier.weight(1f)) {
-                            if (dest.isNotBlank()) {
-                                Store.places.add(Place(System.currentTimeMillis(), dest.trim(), dest.trim()))
-                                Store.save()
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip(tr("split"), split) { split = !split }
+                            Chip(tr("save_place"), false) {
+                                if (dest.isNotBlank()) {
+                                    Store.places.add(Place(System.currentTimeMillis(), dest.trim(), dest.trim()))
+                                    Store.save()
+                                }
                             }
                         }
+                        if (split) Msg(tr("split_help"))
+                        if (Nav.status.isNotEmpty()) Msg(Nav.status)
                     }
-                    if (Nav.status.isNotEmpty()) Msg(Nav.status) else Msg(tr("nav_note"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Cap(tr("gmaps"), tr("live"), Modifier.weight(1f)) { goApp("gmaps", dest) }
+                        Cap(tr("waze"), tr("live"), Modifier.weight(1f)) { goApp("waze", dest) }
+                        Cap(tr("nav_start"), tr("in_app"), Modifier.weight(1f)) { begin(dest) }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun Cap(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPal.current
+    Column(
+        modifier.height(64.dp).clip(RoundedCornerShape(32.dp)).background(p.card)
+            .clickable { onClick() }.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(title, color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(sub, color = p.sub, fontSize = 12.sp, maxLines = 1)
     }
 }
