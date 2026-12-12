@@ -184,7 +184,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     var m = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Green else p.field)
     if (!selected) m = m.border(1.dp, p.line, RoundedCornerShape(50))
     Box(m.clickable { onClick() }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(text, color = if (selected) GreenText else p.text, fontSize = 14.sp)
+        Text(text, color = if (selected) GreenText else p.text, fontSize = 14.sp, maxLines = 1, softWrap = false)
     }
 }
 

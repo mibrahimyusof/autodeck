@@ -234,7 +234,10 @@ fun NavScreen() {
     }
 
     fun begin(q: String) {
-        if (q.isBlank()) return
+        if (q.isBlank()) {
+            Nav.status = tr("enter_dest")
+            return
+        }
         if (!hasLocationPermission(ctx)) {
             launcher.launch(
                 arrayOf(
@@ -249,7 +252,11 @@ fun NavScreen() {
     }
 
     fun goApp(app: String, q: String) {
-        if (q.isBlank()) return
+        if (q.isBlank()) {
+            Nav.status = tr("enter_dest")
+            return
+        }
+        Nav.status = ""
         if (hasLocationPermission(ctx)) {
             if (!Store.running) startTrip(ctx, "client")
         } else {
@@ -440,7 +447,7 @@ fun NavScreen() {
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Field(dest, { dest = it }, tr("where_to"))
+                        Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
                         if (Store.places.isNotEmpty()) {
                             Row(
                                 Modifier.horizontalScroll(rememberScrollState()),
@@ -451,7 +458,10 @@ fun NavScreen() {
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Chip(tr("split"), split) { split = !split }
                             Chip(tr("save_place"), false) {
                                 if (dest.isNotBlank()) {
@@ -461,10 +471,10 @@ fun NavScreen() {
                             }
                         }
                         if (split) Msg(tr("split_help"))
-                        if (Nav.status.isNotEmpty()) Msg(Nav.status)
+                        if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 14.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Cap(tr("gmaps"), tr("live"), Modifier.weight(1f)) { goApp("gmaps", dest) }
+                        Cap("Maps", tr("live"), Modifier.weight(1f)) { goApp("gmaps", dest) }
                         Cap(tr("waze"), tr("live"), Modifier.weight(1f)) { goApp("waze", dest) }
                         Cap(tr("nav_start"), tr("in_app"), Modifier.weight(1f)) { begin(dest) }
                     }
