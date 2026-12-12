@@ -28,7 +28,8 @@ private val en = mapOf(
     "spent" to "Spent", "gps_wait" to "No GPS fix yet. Location saved as unknown.",
     "rate_help" to "Use the rate your employer or client pays you.",
     "data_help" to "All data stays on this phone.", "enter_place" to "Enter a place name first.",
-    "enter_amount" to "Enter an amount first.", "perm" to "Location permission is needed to track a trip."
+    "enter_amount" to "Enter an amount first.", "receipt" to "Add receipt photo", "receipt_ok" to "Receipt attached", "view" to "View receipt", "close" to "Close",
+    "perm" to "Location permission is needed to track a trip."
 )
 
 private val ms = mapOf(
@@ -45,7 +46,8 @@ private val ms = mapOf(
     "spent" to "Belanja", "gps_wait" to "Belum ada isyarat GPS. Lokasi disimpan sebagai tidak diketahui.",
     "rate_help" to "Guna kadar yang dibayar majikan atau pelanggan anda.",
     "data_help" to "Semua data kekal pada telefon ini.", "enter_place" to "Masukkan nama tempat dahulu.",
-    "enter_amount" to "Masukkan jumlah dahulu.", "perm" to "Kebenaran lokasi diperlukan untuk menjejak perjalanan."
+    "enter_amount" to "Masukkan jumlah dahulu.", "receipt" to "Tambah gambar resit", "receipt_ok" to "Resit dilampirkan", "view" to "Lihat resit", "close" to "Tutup",
+    "perm" to "Kebenaran lokasi diperlukan untuk menjejak perjalanan."
 )
 
 fun tr(key: String): String {

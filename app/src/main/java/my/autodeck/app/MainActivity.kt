@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
+import android.graphics.BitmapFactory
+import java.io.File
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -413,6 +418,38 @@ fun ExpensesScreen() {
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var warn by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    var receipt by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf("") }
+    var viewing by remember { mutableStateOf("") }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) receipt = pending
+    }
+    if (viewing.isNotEmpty()) {
+        val bmp = remember(viewing) {
+            try {
+                val o = BitmapFactory.Options()
+                o.inSampleSize = 2
+                BitmapFactory.decodeFile(File(File(ctx.filesDir, "receipts"), viewing).path, o)
+            } catch (e: Exception) {
+                null
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().background(p.bg).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+            }
+            Pill(tr("close"), true, Modifier.fillMaxWidth()) { viewing = "" }
+        }
+        return
+    }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -428,6 +465,17 @@ fun ExpensesScreen() {
                 }
                 Field(amount, { amount = it }, tr("amount"), KeyboardType.Decimal)
                 Field(note, { note = it }, tr("note"))
+                Pill(
+                    if (receipt.isEmpty()) tr("receipt") else tr("receipt_ok"),
+                    false, Modifier.fillMaxWidth()
+                ) {
+                    val dir = File(ctx.filesDir, "receipts")
+                    dir.mkdirs()
+                    val name = "r" + System.currentTimeMillis() + ".jpg"
+                    pending = name
+                    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(dir, name))
+                    camera.launch(uri)
+                }
                 Pill(tr("add"), true, Modifier.fillMaxWidth()) {
                     val a = amount.replace(',', '.').toDoubleOrNull()
                     if (a == null || a <= 0.0) {
@@ -435,11 +483,12 @@ fun ExpensesScreen() {
                     } else {
                         warn = ""
                         Store.expenses.add(
-                            Expense(System.currentTimeMillis(), kind, a, System.currentTimeMillis(), note.trim())
+                            Expense(System.currentTimeMillis(), kind, a, System.currentTimeMillis(), note.trim(), receipt)
                         )
                         Store.save()
                         amount = ""
                         note = ""
+                        receipt = ""
                     }
                 }
                 if (warn.isNotEmpty()) Msg(warn)
@@ -458,6 +507,9 @@ fun ExpensesScreen() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     Msg(fmtTime(x.time, "d MMM, HH:mm") + if (x.note.isNotEmpty()) " | " + x.note else "")
+                    if (x.receipt.isNotEmpty()) {
+                        Pill(tr("view"), false) { viewing = x.receipt }
+                    }
                     Pill(tr("delete"), false) {
                         Store.expenses.remove(x)
                         Store.save()

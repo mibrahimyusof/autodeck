@@ -35,7 +35,8 @@ data class Expense(
     val kind: String,
     val amount: Double,
     val time: Long,
-    val note: String
+    val note: String,
+    val receipt: String = ""
 )
 
 object Store {
@@ -91,7 +92,7 @@ object Store {
                 expenses.add(
                     Expense(
                         j.optLong("id"), j.optString("k", "other"), j.optDouble("a"),
-                        j.optLong("t"), j.optString("n", "")
+                        j.optLong("t"), j.optString("n", ""), j.optString("r", "")
                     )
                 )
             }
@@ -140,6 +141,7 @@ object Store {
                 j.put("a", x.amount)
                 j.put("t", x.time)
                 j.put("n", x.note)
+                j.put("r", x.receipt)
                 ea.put(j)
             }
             o.put("expenses", ea)
