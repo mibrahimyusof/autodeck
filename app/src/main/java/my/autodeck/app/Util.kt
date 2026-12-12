@@ -39,6 +39,7 @@ private val en = mapOf(
     "nav_neterr" to "Could not get a route. Check your internet.", "nav_note" to "Route by OpenStreetMap, no live traffic. Use Google Maps or Waze for traffic.",
     "split" to "Open beside Autodeck (split screen)", "split_help" to "First put Autodeck in split screen: open Recent apps, tap the Autodeck icon, choose Open in split screen. Then Google Maps or Waze opens in the other half.",
     "trip" to "Trip", "ready" to "Ready", "live" to "Live", "in_app" to "In-app map",
+    "music" to "Music", "chat" to "WhatsApp", "phone" to "Phone", "map_open" to "In-app map", "no_app" to "That app is not installed.", "back" to "Back",
     "perm" to "Location permission is needed to track a trip."
 )
 
@@ -65,6 +66,7 @@ private val ms = mapOf(
     "nav_neterr" to "Tidak dapat laluan. Semak internet anda.", "nav_note" to "Laluan oleh OpenStreetMap, tiada trafik langsung. Guna Google Maps atau Waze untuk trafik.",
     "split" to "Buka di sebelah Autodeck (skrin dibahagi)", "split_help" to "Letak Autodeck dalam skrin dibahagi dahulu: buka Apl terkini, ketik ikon Autodeck, pilih Buka dalam skrin dibahagi. Kemudian Google Maps atau Waze dibuka di separuh lagi.",
     "trip" to "Perjalanan", "ready" to "Sedia", "live" to "Langsung", "in_app" to "Peta dalam apl",
+    "music" to "Muzik", "chat" to "WhatsApp", "phone" to "Telefon", "map_open" to "Peta dalam apl", "no_app" to "Apl itu tidak dipasang.", "back" to "Kembali",
     "perm" to "Kebenaran lokasi diperlukan untuk menjejak perjalanan."
 )
 
@@ -223,5 +225,31 @@ fun openNav(ctx: Context, app: String, query: String, split: Boolean = false) {
         } catch (e2: ActivityNotFoundException) {
             // no browser or maps app installed
         }
+    }
+}
+
+fun launchApp(ctx: Context, pkgs: List<String>, split: Boolean): Boolean {
+    for (pkg in pkgs) {
+        val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: continue
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (split) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        try {
+            ctx.startActivity(i)
+            return true
+        } catch (e: ActivityNotFoundException) {
+            // try the next package
+        }
+    }
+    return false
+}
+
+fun openDialer(ctx: Context, split: Boolean) {
+    val i = Intent(Intent.ACTION_DIAL)
+    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (split) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+    try {
+        ctx.startActivity(i)
+    } catch (e: ActivityNotFoundException) {
+        // no dialer
     }
 }
