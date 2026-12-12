@@ -50,6 +50,10 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
+        Store.lat = location.latitude
+        Store.lon = location.longitude
+        Store.hasFix = true
+        Store.speedKmh = if (location.hasSpeed()) location.speed * 3.6 else 0.0
         if (location.hasAccuracy() && location.accuracy > 40f) return
         val p = last
         if (p != null) {
@@ -72,6 +76,7 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        Store.speedKmh = 0.0
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         lm.removeUpdates(this)
         super.onDestroy()

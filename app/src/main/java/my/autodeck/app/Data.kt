@@ -54,6 +54,10 @@ object Store {
     var runStart by mutableStateOf(0L)
     var runPurpose by mutableStateOf("client")
     var liveMeters by mutableDoubleStateOf(0.0)
+    var speedKmh by mutableDoubleStateOf(0.0)
+    var lat by mutableDoubleStateOf(0.0)
+    var lon by mutableDoubleStateOf(0.0)
+    var hasFix by mutableStateOf(false)
 
     private var file: File? = null
 

@@ -1,0 +1,418 @@
+package my.autodeck.app
+
+import android.Manifest
+import android.content.Context
+import android.graphics.Color as AColor
+import android.location.Location
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import org.json.JSONArray
+import org.json.JSONObject
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.TilesOverlay
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+
+data class Step(
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val dist: Double,
+    val type: String,
+    val mod: String
+)
+
+data class Route(
+    val points: List<GeoPoint>,
+    val steps: List<Step>,
+    val meters: Double,
+    val seconds: Double
+)
+
+object Nav {
+    var route by mutableStateOf<Route?>(null)
+    var destName by mutableStateOf("")
+    var status by mutableStateOf("")
+    var busy by mutableStateOf(false)
+    var idx by mutableIntStateOf(1)
+    var done by mutableStateOf(false)
+}
+
+fun distM(a: Double, b: Double, c: Double, d: Double): Double {
+    val r = FloatArray(1)
+    Location.distanceBetween(a, b, c, d, r)
+    return r[0].toDouble()
+}
+
+private fun pick(en: String, ms: String): String = if (Store.lang == "ms") ms else en
+
+fun turnText(type: String, mod: String): String {
+    if (type == "arrive") return pick("Arrive", "Tiba")
+    if (type == "roundabout" || type == "rotary") return pick("Roundabout", "Bulatan")
+    return when (mod) {
+        "left" -> pick("Turn left", "Belok kiri")
+        "right" -> pick("Turn right", "Belok kanan")
+        "slight left" -> pick("Bear left", "Condong kiri")
+        "slight right" -> pick("Bear right", "Condong kanan")
+        "sharp left" -> pick("Sharp left", "Belok kiri tajam")
+        "sharp right" -> pick("Sharp right", "Belok kanan tajam")
+        "uturn" -> pick("U-turn", "Pusing U")
+        else -> pick("Continue", "Teruskan")
+    }
+}
+
+private fun httpGet(url: String): String {
+    val c = URL(url).openConnection() as HttpURLConnection
+    c.connectTimeout = 10000
+    c.readTimeout = 15000
+    c.setRequestProperty("User-Agent", "Autodeck/0.1 (Android)")
+    try {
+        return c.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        c.disconnect()
+    }
+}
+
+fun planRoute(ctx: Context, query: String) {
+    val loc = bestLastLocation(ctx)
+    if (loc != null && !Store.hasFix) {
+        Store.lat = loc.latitude
+        Store.lon = loc.longitude
+        Store.hasFix = true
+    }
+    if (!Store.hasFix) {
+        Nav.status = tr("nav_nogps")
+        return
+    }
+    val fromLat = Store.lat
+    val fromLon = Store.lon
+    Nav.busy = true
+    Nav.status = tr("nav_search")
+    val main = Handler(Looper.getMainLooper())
+    Thread {
+        var err = ""
+        var result: Route? = null
+        try {
+            val g = JSONArray(
+                httpGet(
+                    "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=my&q=" +
+                        Uri.encode(query)
+                )
+            )
+            if (g.length() == 0) {
+                err = tr("nav_notfound")
+            } else {
+                val o = g.getJSONObject(0)
+                val dLat = o.getString("lat").toDouble()
+                val dLon = o.getString("lon").toDouble()
+                val url = "https://router.project-osrm.org/route/v1/driving/" +
+                    fromLon + "," + fromLat + ";" + dLon + "," + dLat +
+                    "?overview=full&geometries=geojson&steps=true"
+                val j = JSONObject(httpGet(url))
+                val routes = j.optJSONArray("routes")
+                if (routes == null || routes.length() == 0) {
+                    err = tr("nav_neterr")
+                } else {
+                    val rt = routes.getJSONObject(0)
+                    val coords = rt.getJSONObject("geometry").getJSONArray("coordinates")
+                    val pts = ArrayList<GeoPoint>()
+                    for (i in 0 until coords.length()) {
+                        val c = coords.getJSONArray(i)
+                        pts.add(GeoPoint(c.getDouble(1), c.getDouble(0)))
+                    }
+                    val steps = ArrayList<Step>()
+                    val legs = rt.getJSONArray("legs")
+                    for (li in 0 until legs.length()) {
+                        val st = legs.getJSONObject(li).getJSONArray("steps")
+                        for (si in 0 until st.length()) {
+                            val s = st.getJSONObject(si)
+                            val mn = s.getJSONObject("maneuver")
+                            val l = mn.getJSONArray("location")
+                            steps.add(
+                                Step(
+                                    s.optString("name", ""),
+                                    l.getDouble(1), l.getDouble(0),
+                                    s.optDouble("distance", 0.0),
+                                    mn.optString("type", ""),
+                                    mn.optString("modifier", "")
+                                )
+                            )
+                        }
+                    }
+                    result = Route(pts, steps, rt.optDouble("distance", 0.0), rt.optDouble("duration", 0.0))
+                }
+            }
+        } catch (e: Exception) {
+            err = tr("nav_neterr")
+        }
+        main.post {
+            Nav.busy = false
+            if (result != null) {
+                Nav.route = result
+                Nav.destName = query
+                Nav.idx = if (result!!.steps.size > 1) 1 else 0
+                Nav.done = false
+                Nav.status = ""
+            } else {
+                Nav.status = err
+            }
+        }
+    }.start()
+}
+
+fun endNav() {
+    Nav.route = null
+    Nav.done = false
+    Nav.status = ""
+}
+
+@Composable
+fun NavScreen() {
+    val ctx = LocalContext.current
+    val p = LocalPal.current
+    var dest by remember { mutableStateOf("") }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> }
+    val mapRef = remember { arrayOfNulls<MapView>(1) }
+    val ttsRef = remember { arrayOfNulls<TextToSpeech>(1) }
+
+    DisposableEffect(Unit) {
+        var t: TextToSpeech? = null
+        t = TextToSpeech(ctx) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                t?.setLanguage(if (Store.lang == "ms") Locale("ms", "MY") else Locale.UK)
+            }
+        }
+        ttsRef[0] = t
+        onDispose {
+            t?.shutdown()
+            mapRef[0]?.onDetach()
+        }
+    }
+
+    fun begin(q: String) {
+        if (q.isBlank()) return
+        if (!hasLocationPermission(ctx)) {
+            launcher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+            return
+        }
+        if (!Store.running) startTrip(ctx, "client")
+        planRoute(ctx, q.trim())
+    }
+
+    val r = Nav.route
+    // advance through steps as the car reaches each turn
+    LaunchedEffect(Store.lat, Store.lon, Nav.route) {
+        val rt = Nav.route
+        if (rt != null && !Nav.done && Store.hasFix && Nav.idx < rt.steps.size) {
+            val s = rt.steps[Nav.idx]
+            if (distM(Store.lat, Store.lon, s.lat, s.lon) < 30.0) {
+                if (s.type == "arrive") Nav.done = true else Nav.idx = Nav.idx + 1
+            }
+        }
+    }
+
+    var dNext = 0.0
+    var remain = 0.0
+    var turn = ""
+    var street = ""
+    if (r != null && r.steps.isNotEmpty()) {
+        val i = Nav.idx.coerceAtMost(r.steps.size - 1)
+        val s = r.steps[i]
+        dNext = if (Store.hasFix) distM(Store.lat, Store.lon, s.lat, s.lon) else s.dist
+        remain = dNext
+        for (k in i until r.steps.size) remain += r.steps[k].dist
+        turn = turnText(s.type, s.mod)
+        street = s.name
+    }
+    val bucket = if (dNext < 120.0) 2 else if (dNext < 350.0) 1 else 0
+    LaunchedEffect(Nav.idx, bucket, r) {
+        if (r != null && bucket > 0 && !Nav.done) {
+            val m = (Math.round(dNext / 50.0) * 50).toInt()
+            val say = pick(
+                "In $m metres, $turn" + if (street.isNotEmpty()) " onto $street" else "",
+                "Dalam $m meter, $turn" + if (street.isNotEmpty()) " ke $street" else ""
+            )
+            ttsRef[0]?.speak(say, TextToSpeech.QUEUE_FLUSH, null, "nav")
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { c ->
+                val m = MapView(c)
+                m.setTileSource(TileSourceFactory.MAPNIK)
+                m.setMultiTouchControls(true)
+                m.controller.setZoom(16.0)
+                m.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
+                m.controller.setCenter(GeoPoint(3.139, 101.6869))
+                mapRef[0] = m
+                m
+            },
+            update = { m ->
+                m.overlays.clear()
+                val rt = Nav.route
+                if (rt != null) {
+                    val pl = Polyline()
+                    pl.setPoints(rt.points)
+                    pl.outlinePaint.color = AColor.parseColor("#7FB59A")
+                    pl.outlinePaint.strokeWidth = 16f
+                    m.overlays.add(pl)
+                }
+                if (Store.hasFix) {
+                    val me = GeoPoint(Store.lat, Store.lon)
+                    val mk = Marker(m)
+                    mk.position = me
+                    mk.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    m.overlays.add(mk)
+                    m.controller.animateTo(me)
+                }
+                m.invalidate()
+            }
+        )
+
+        Column(
+            Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // top
+            if (r != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                            .background(Color(0xFF0B0B0C)).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (Nav.done) {
+                            Text(tr("nav_arrived"), color = Color(0xFFF2F2F7), fontSize = 24.sp,
+                                fontWeight = FontWeight.Medium)
+                        } else {
+                            Text(tr("nav_next").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
+                                letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
+                            Row(verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val big = if (dNext >= 1000.0) String.format(Locale.US, "%.1f", dNext / 1000.0)
+                                else Math.round(dNext).toString()
+                                Text(big, color = Color(0xFFF2F2F7), fontSize = 44.sp,
+                                    fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                Text(if (dNext >= 1000.0) "KM" else "M", color = Color(0xFF8E8E93),
+                                    fontSize = 14.sp, fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.padding(bottom = 8.dp))
+                            }
+                            Text(turn + if (street.isNotEmpty()) " | $street" else "",
+                                color = Color(0xFFF2F2F7), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    Column(
+                        Modifier.clip(RoundedCornerShape(28.dp)).background(p.card).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Label(tr("nav_arrive"))
+                        val secs = remain / r.meters.coerceAtLeast(1.0) * r.seconds
+                        Text(
+                            fmtTime(System.currentTimeMillis() + (secs * 1000.0).toLong(), "HH:mm"),
+                            color = p.text, fontSize = 34.sp, fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            Math.round(secs / 60.0).toString() + " min | " +
+                                String.format(Locale.US, "%.1f", remain / 1000.0) + " km",
+                            color = p.sub, fontSize = 13.sp
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF0B0B0C))
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(String.format(Locale.US, "%.0f", Store.speedKmh), color = Color(0xFFF2F2F7),
+                        fontSize = 28.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                    Text("KM/H", color = Color(0xFF8E8E93), fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 5.dp))
+                }
+            }
+
+            // bottom
+            if (r != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pill(tr("gmaps"), false, Modifier.weight(1f)) { openNav(ctx, "gmaps", Nav.destName) }
+                    Pill(tr("waze"), false, Modifier.weight(1f)) { openNav(ctx, "waze", Nav.destName) }
+                    Pill(tr("nav_end"), true, Modifier.weight(1f)) { endNav() }
+                }
+            } else {
+                Card {
+                    Field(dest, { dest = it }, tr("where_to"))
+                    if (Store.places.isNotEmpty()) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (pl in Store.places.toList()) {
+                                Chip(pl.name, false) { dest = pl.query }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(tr("nav_start"), true, Modifier.weight(1f)) { begin(dest) }
+                        Pill(tr("save_place"), false, Modifier.weight(1f)) {
+                            if (dest.isNotBlank()) {
+                                Store.places.add(Place(System.currentTimeMillis(), dest.trim(), dest.trim()))
+                                Store.save()
+                            }
+                        }
+                    }
+                    if (Nav.status.isNotEmpty()) Msg(Nav.status) else Msg(tr("nav_note"))
+                }
+            }
+        }
+    }
+}

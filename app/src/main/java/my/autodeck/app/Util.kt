@@ -34,6 +34,9 @@ private val en = mapOf(
     "navigate" to "Navigate", "where_to" to "Where to? (place or address)", "gmaps" to "Google Maps", "waze" to "Waze",
     "save_place" to "Save place", "saved" to "Saved places", "track_too" to "Track this trip for mileage", "no_places" to "No saved places yet.", "go" to "Go",
     "enter_dest" to "Enter a destination first.",
+    "nav_start" to "Start", "nav_end" to "End", "nav_next" to "Next turn", "nav_arrive" to "Arrive", "nav_arrived" to "You have arrived",
+    "nav_nogps" to "No GPS yet. Step outside and try again.", "nav_search" to "Finding route...", "nav_notfound" to "Place not found.",
+    "nav_neterr" to "Could not get a route. Check your internet.", "nav_note" to "Route by OpenStreetMap, no live traffic. Use Google Maps or Waze for traffic.",
     "perm" to "Location permission is needed to track a trip."
 )
 
@@ -55,6 +58,9 @@ private val ms = mapOf(
     "navigate" to "Navigasi", "where_to" to "Ke mana? (tempat atau alamat)", "gmaps" to "Google Maps", "waze" to "Waze",
     "save_place" to "Simpan tempat", "saved" to "Tempat disimpan", "track_too" to "Jejak perjalanan ini untuk tuntutan", "no_places" to "Belum ada tempat disimpan.", "go" to "Pergi",
     "enter_dest" to "Masukkan destinasi dahulu.",
+    "nav_start" to "Mula", "nav_end" to "Tamat", "nav_next" to "Belokan seterusnya", "nav_arrive" to "Tiba", "nav_arrived" to "Anda telah tiba",
+    "nav_nogps" to "Belum ada GPS. Keluar ke kawasan terbuka dan cuba lagi.", "nav_search" to "Mencari laluan...", "nav_notfound" to "Tempat tidak dijumpai.",
+    "nav_neterr" to "Tidak dapat laluan. Semak internet anda.", "nav_note" to "Laluan oleh OpenStreetMap, tiada trafik langsung. Guna Google Maps atau Waze untuk trafik.",
     "perm" to "Kebenaran lokasi diperlukan untuk menjejak perjalanan."
 )
 
