@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableLongStateOf
@@ -688,9 +691,10 @@ fun NavScreen() {
         return
     }
 
+    val panelW = (winPx / LocalDensity.current.density * 0.42f).coerceIn(250f, 340f).dp
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(start = if (r != null) panelW else 0.dp),
             factory = { c ->
                 val m = MapView(c)
                 m.setTileSource(TileSourceFactory.MAPNIK)
@@ -763,7 +767,7 @@ fun NavScreen() {
             }
         )
 
-        Column(
+        if (r == null) Column(
             Modifier.fillMaxSize().padding(start = 76.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -916,7 +920,66 @@ fun NavScreen() {
             }
         }
 
-        Column(
+        if (r != null) {
+            Column(
+                Modifier.align(Alignment.CenterStart).fillMaxHeight().width(panelW)
+                    .background(Color(0xFF0B0B0C)).padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (Nav.done) {
+                    Text(tr("nav_arrived"), color = Color(0xFFF2F2F7), fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                } else {
+                    Text(tr("nav_next").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
+                        letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val big = if (dNext >= 1000.0) String.format(Locale.US, "%.1f", dNext / 1000.0)
+                        else Math.round(dNext).toString()
+                        DotText(big, 5.dp, Color(0xFFF2F2F7))
+                        Text(if (dNext >= 1000.0) "KM" else "M", color = Color(0xFF8E8E93), fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace)
+                    }
+                    Text(turn + if (street.isNotEmpty()) " | $street" else "", color = Color(0xFFF2F2F7),
+                        fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 3)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(tr("nav_arrive").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
+                    letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
+                val secs = remain / r.meters.coerceAtLeast(1.0) * r.seconds
+                DotText(fmtTime(System.currentTimeMillis() + (secs * 1000.0).toLong(), "HH:mm"), 4.dp, Color(0xFFF2F2F7))
+                Text(
+                    Math.round(secs / 60.0).toString() + " min | " + String.format(Locale.US, "%.1f", remain / 1000.0) + " km",
+                    color = Color(0xFF8E8E93), fontSize = 14.sp
+                )
+                Spacer(Modifier.weight(1f))
+                if (Store.lyric.isNotEmpty()) {
+                    Text(Store.lyric, color = Color(0xFFF2F2F7), fontSize = 17.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 3, modifier = Modifier.fillMaxWidth())
+                }
+                if (Store.nowTitle.isNotEmpty()) {
+                    Text(Store.nowTitle, color = Color(0xFF8E8E93), fontSize = 13.sp, maxLines = 1)
+                }
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DotText(
+                        String.format(Locale.US, "%.0f", Store.speedKmh), 4.dp,
+                        if (Nav.limit > 0 && Store.speedKmh > Nav.limit + 5) Color(0xFFFF453A) else Color(0xFFF2F2F7)
+                    )
+                    Text("KM/H", color = Color(0xFF8E8E93), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill("Maps", false, Modifier.weight(1f)) { openNav(ctx, "gmaps", Nav.destName, split) }
+                    Pill("Waze", false, Modifier.weight(1f)) { openNav(ctx, "waze", Nav.destName, split) }
+                    Pill(tr("nav_end"), true, Modifier.weight(1f)) { endNav() }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    RailIcon(0, true) { Nav.apps = false }
+                    RailIcon(1, false) { Store.tab = 1 }
+                    RailIcon(2, false) { openDialer(ctx, split) }
+                    RailIcon(3, false) { Nav.apps = true }
+                }
+            }
+        }
+
+        if (r == null) Column(
             Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
