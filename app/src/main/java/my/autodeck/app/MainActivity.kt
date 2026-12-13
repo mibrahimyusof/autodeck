@@ -207,7 +207,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, label: String, kb: KeyboardType = KeyboardType.Text) {
+fun Field(value: String, onChange: (String) -> Unit, label: String, kb: KeyboardType = KeyboardType.Text, onGo: (() -> Unit)? = null) {
     val p = LocalPal.current
     OutlinedTextField(
         value = value,
@@ -215,7 +215,8 @@ fun Field(value: String, onChange: (String) -> Unit, label: String, kb: Keyboard
         label = { Text(label) },
         singleLine = true,
         shape = RoundedCornerShape(20.dp),
-        keyboardOptions = KeyboardOptions(keyboardType = kb),
+        keyboardOptions = KeyboardOptions(keyboardType = kb, imeAction = if (onGo != null) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Default),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onGo?.invoke() }),
         modifier = Modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = p.text,

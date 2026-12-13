@@ -567,7 +567,7 @@ fun NavScreen() {
                 Text(Store.nowTitle.ifEmpty { "-" }, color = Color(0xFFF2F2F7), fontSize = 12.sp, maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp))
             }
-            Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
+            Field(dest, { dest = it; Nav.status = "" }, tr("where_to"), onGo = { begin(dest) })
             if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Cap("Maps", "", Modifier.weight(1f)) { appOrNav("gmaps", listOf("com.google.android.apps.maps")) }
@@ -631,7 +631,7 @@ fun NavScreen() {
                     }
                 }
             }
-            Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
+            Field(dest, { dest = it; Nav.status = "" }, tr("where_to"), onGo = { begin(dest) })
             if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 14.sp)
             if (Store.places.isNotEmpty()) {
                 Row(
@@ -817,7 +817,7 @@ fun NavScreen() {
                 ) {
                     Text(tr("where_to").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
                         letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
-                    Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
+                    Field(dest, { dest = it; Nav.status = "" }, tr("where_to"), onGo = { begin(dest) })
                     if (Store.places.isNotEmpty()) {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
