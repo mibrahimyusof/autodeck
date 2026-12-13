@@ -929,7 +929,7 @@ fun NavScreen() {
                     Text(tr("rerouting"), color = Color(0xFFF2F2F7), fontSize = 13.sp)
                 }
             }
-            if (!follow && r != null) {
+            if (false) {
                 Pill(tr("recenter"), true) { follow = true }
             }
         }
@@ -937,12 +937,11 @@ fun NavScreen() {
         if (r != null) {
             val total = r.meters.coerceAtLeast(1.0)
             val secs = remain / total * r.seconds
-            val frac = (1.0 - remain / total).coerceIn(0.0, 1.0)
             val white = Color(0xFFF2F2F7)
             val grey = Color(0xFF8E8E93)
             Column(
                 Modifier.fillMaxSize().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -970,30 +969,13 @@ fun NavScreen() {
                     Column(Modifier.glass().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(fmtTime(System.currentTimeMillis() + (secs * 1000.0).toLong(), "hh:mm a"), color = white,
                             fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(tr("nav_arrive").uppercase(), color = grey, fontSize = 10.sp, letterSpacing = 1.5.sp)
                         Text(Math.round(secs / 60.0).toString() + " min | " +
-                            String.format(Locale.US, "%.1f", remain / 1000.0) + " km", color = grey, fontSize = 11.sp)
-                        Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-                            val cnt = 20
-                            val step = size.width / cnt
-                            for (k in 0 until cnt) {
-                                drawCircle(
-                                    if (k < (frac * cnt).toInt()) Color(0xFFF2F2F7) else Color(0x55F2F2F7),
-                                    radius = step * 0.22f,
-                                    center = Offset(step * k + step / 2f, size.height / 2f)
-                                )
-                            }
-                        }
+                            String.format(Locale.US, "%.1f", remain / 1000.0) + " km", color = grey, fontSize = 12.sp)
                     }
                 }
-                Row(Modifier.fillMaxWidth().weight(1f)) {
-                    Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            RoundBtn("+") { mapRef[0]?.controller?.zoomIn(); follow = false }
-                            RoundBtn("\u2212") { mapRef[0]?.controller?.zoomOut(); follow = false }
-                            RoundBtn(if (Nav.mute) "\uD83D\uDD07" else "\uD83D\uDD0A") { Nav.mute = !Nav.mute }
-                            RoundBtn("\u25CE") { follow = true }
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(
                             Modifier.glass(20.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1015,91 +997,46 @@ fun NavScreen() {
                                 }
                             }
                         }
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            RoundBtn(if (Nav.mute) "\uD83D\uDD07" else "\uD83D\uDD0A") { Nav.mute = !Nav.mute }
+                            RoundBtn("\u25CE") { follow = true }
+                        }
                     }
-                }
-                Row(Modifier.fillMaxWidth().height(190.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().glass().padding(12.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                    Row(
+                        Modifier.fillMaxWidth().glass(30.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (Store.nowTitle.isNotEmpty()) {
                             val bmp = Store.art
                             if (bmp != null) {
-                                Image(bmp.asImageBitmap(), null, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)),
+                                Image(bmp.asImageBitmap(), null, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)),
                                     contentScale = ContentScale.Crop)
                             }
-                            Column {
-                                Text(Store.nowTitle.ifEmpty { "-" }.uppercase(), color = white, fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold, maxLines = 2)
-                                Text(Store.nowArtist.uppercase(), color = grey, fontSize = 11.sp, maxLines = 1)
+                            Column(Modifier.weight(1f)) {
+                                Text(Store.nowTitle, color = white, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text(if (Store.lyric.isNotEmpty()) Store.lyric else Store.nowArtist, color = grey,
+                                    fontSize = 12.sp, maxLines = 1)
                             }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text("\u23EE", color = white, fontSize = 26.sp,
-                                modifier = Modifier.clickable { Store.mediaCtrl?.transportControls?.skipToPrevious() }.padding(6.dp))
-                            Text(if (Store.playing) "\u23F8" else "\u25B6", color = white, fontSize = 30.sp,
+                            Text("\u23EE", color = white, fontSize = 22.sp,
+                                modifier = Modifier.clickable { Store.mediaCtrl?.transportControls?.skipToPrevious() }.padding(4.dp))
+                            Text(if (Store.playing) "\u23F8" else "\u25B6", color = white, fontSize = 24.sp,
                                 modifier = Modifier.clickable {
                                     if (Store.playing) Store.mediaCtrl?.transportControls?.pause()
                                     else Store.mediaCtrl?.transportControls?.play()
-                                }.padding(6.dp))
-                            Text("\u23ED", color = white, fontSize = 26.sp,
-                                modifier = Modifier.clickable { Store.mediaCtrl?.transportControls?.skipToNext() }.padding(6.dp))
+                                }.padding(4.dp))
+                            Text("\u23ED", color = white, fontSize = 22.sp,
+                                modifier = Modifier.clickable { Store.mediaCtrl?.transportControls?.skipToNext() }.padding(4.dp))
+                        } else {
+                            Spacer(Modifier.weight(1f))
                         }
-                        Text(Store.lyric.uppercase(), color = grey, fontSize = 11.sp, maxLines = 2, minLines = 2)
-                    }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(
-                            Modifier.weight(1f).fillMaxWidth().glass().padding(12.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE5342D))
+                                .clickable { endNav() }.padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
-                            Text(tr("trip").uppercase(), color = grey, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text(fmtKm(Store.liveMeters), color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                    Text("KM", color = grey, fontSize = 9.sp)
-                                }
-                                Column {
-                                    Text(String.format(Locale.US, "%.1f", remain / 1000.0), color = white, fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold)
-                                    Text("KM LEFT", color = grey, fontSize = 9.sp)
-                                }
-                                Column {
-                                    Text((secs / 3600.0).toInt().toString() + "h " + (((secs % 3600.0) / 60.0).toInt()).toString() + "m",
-                                        color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                    Text("REMAINING", color = grey, fontSize = 9.sp)
-                                }
-                            }
-                        }
-                        Row(
-                            Modifier.weight(1f).fillMaxWidth().glass().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("ACTIVE ROUTE", color = grey, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                                Text(Nav.destName, color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            }
-                            Box(
-                                Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE5342D))
-                                    .clickable { endNav() }.padding(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Text("END", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
+                            Text("END", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                }
-                Row(
-                    Modifier.fillMaxWidth().glass(30.dp).padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RailIcon(3, false) { Nav.apps = true }
-                    RailIcon(0, true) { Nav.apps = false }
-                    RailIcon(1, false) { Store.tab = 1 }
-                    RailIcon(2, false) { openDialer(ctx, split) }
-                    Pill("Maps", false) { openNav(ctx, "gmaps", Nav.destName, split) }
-                    Pill("Waze", false) { openNav(ctx, "waze", Nav.destName, split) }
                 }
             }
         }
