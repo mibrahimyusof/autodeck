@@ -51,7 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -533,8 +533,8 @@ fun NavScreen() {
             goApp(app, dest)
         }
     }
-    val winPx = LocalWindowInfo.current.containerSize.width
-    val compact = winPx / LocalDensity.current.density < 560f
+    val winPx = LocalView.current.width
+    val compact = winPx > 0 && winPx / LocalDensity.current.density < 560f
     if (compact && r == null && !Nav.apps) {
         Column(
             Modifier.fillMaxSize().background(p.bg).verticalScroll(rememberScrollState()).padding(10.dp),
