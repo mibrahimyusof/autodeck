@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -355,6 +356,63 @@ fun NavScreen() {
         } else {
             goApp(app, dest)
         }
+    }
+    val compact = LocalConfiguration.current.screenWidthDp < 480
+    if (compact && r == null && !Nav.apps) {
+        Column(
+            Modifier.fillMaxSize().background(p.bg).verticalScroll(rememberScrollState()).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(fmtTime(now, "HH:mm"), color = p.text, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DotText(String.format(Locale.US, "%.0f", Store.speedKmh), 4.dp, p.text)
+                    Text("km/h", color = p.sub, fontSize = 11.sp)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(p.card).padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Label(tr("trip"))
+                    DotText(fmtKm(Store.liveMeters), 4.dp, p.text)
+                    Text("RM " + fmtRm(Store.liveMeters / 1000.0 * Store.rate), color = p.sub, fontSize = 12.sp)
+                }
+                Pill(if (Store.running) tr("stop_trip") else tr("start_trip"), !Store.running) { toggleTrip() }
+            }
+            Widget(tr("playing"), Modifier.fillMaxWidth(), { Store.tab = 1 }) {
+                Text(Store.nowTitle.ifEmpty { "-" }, color = Color(0xFFF2F2F7), fontSize = 12.sp, maxLines = 1,
+                    modifier = Modifier.padding(start = 6.dp))
+            }
+            Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
+            if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Cap("Maps", "", Modifier.weight(1f)) { appOrNav("gmaps", listOf("com.google.android.apps.maps")) }
+                Cap("Waze", "", Modifier.weight(1f)) { appOrNav("waze", listOf("com.waze")) }
+            }
+            if (Store.places.isNotEmpty()) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (pl in Store.places.toList()) {
+                        Chip(pl.name, false) { dest = pl.query }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RailIcon(1, false) { Store.tab = 1 }
+                RailIcon(2, false) { openDialer(ctx, split) }
+                RailIcon(3, false) { Nav.apps = true }
+            }
+        }
+        return
     }
     if (Nav.apps) {
         Box(Modifier.fillMaxSize().background(p.bg)) {
