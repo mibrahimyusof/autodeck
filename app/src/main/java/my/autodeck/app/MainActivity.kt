@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val pal = if (isSystemInDarkTheme()) DarkPal else LightPal
     CompositionLocalProvider(LocalPal provides pal) {
-        var tab by remember { mutableStateOf(0) }
+        var tab by remember { mutableStateOf(1) }
         Column(Modifier.fillMaxSize().background(pal.bg)) {
             Box(Modifier.weight(1f)) {
                 when (tab) {
