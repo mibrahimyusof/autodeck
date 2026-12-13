@@ -457,7 +457,20 @@ fun NavScreen() {
             modifier = Modifier.fillMaxSize(),
             factory = { c ->
                 val m = MapView(c)
-                m.setTileSource(XYTileSource("CartoDark", 0, 19, 256, ".png", arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/")))
+                m.setTileSource(TileSourceFactory.MAPNIK)
+                val cm = android.graphics.ColorMatrix()
+                cm.setSaturation(0f)
+                cm.postConcat(
+                    android.graphics.ColorMatrix(
+                        floatArrayOf(
+                            -0.8f, 0f, 0f, 0f, 204f,
+                            0f, -0.8f, 0f, 0f, 204f,
+                            0f, 0f, -0.8f, 0f, 204f,
+                            0f, 0f, 0f, 1f, 0f
+                        )
+                    )
+                )
+                m.overlayManager.tilesOverlay.setColorFilter(android.graphics.ColorMatrixColorFilter(cm))
                 m.setMultiTouchControls(true)
                 m.controller.setZoom(16.0)
                 m.controller.setCenter(GeoPoint(3.139, 101.6869))
