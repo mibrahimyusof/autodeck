@@ -40,6 +40,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,8 +84,12 @@ data class Route(
     val points: List<GeoPoint>,
     val steps: List<Step>,
     val meters: Double,
-    val seconds: Double
+    val seconds: Double,
+    val destLat: Double,
+    val destLon: Double
 )
+
+data class Poi(val name: String, val lat: Double, val lon: Double)
 
 object Nav {
     var route by mutableStateOf<Route?>(null)
@@ -92,6 +100,12 @@ object Nav {
     var done by mutableStateOf(false)
     var mapOpen by mutableStateOf(false)
     var apps by mutableStateOf(false)
+    var limit by mutableIntStateOf(0)
+    var camM by mutableIntStateOf(-1)
+    val pois = mutableStateListOf<Poi>()
+    var off = 0
+    var lastInfo = 0L
+    var rerouting by mutableStateOf(false)
 }
 
 fun distM(a: Double, b: Double, c: Double, d: Double): Double {
@@ -129,7 +143,43 @@ fun httpGet(url: String): String {
     }
 }
 
-fun planRoute(ctx: Context, query: String) {
+fun osrmUrl(fLat: Double, fLon: Double, dLat: Double, dLon: Double): String =
+    "https://router.project-osrm.org/route/v1/driving/" + fLon + "," + fLat + ";" + dLon + "," + dLat +
+        "?overview=full&geometries=geojson&steps=true"
+
+fun parseRoute(j: JSONObject, dLat: Double, dLon: Double): Route? {
+    val routes = j.optJSONArray("routes") ?: return null
+    if (routes.length() == 0) return null
+    val rt = routes.getJSONObject(0)
+    val coords = rt.getJSONObject("geometry").getJSONArray("coordinates")
+    val pts = ArrayList<GeoPoint>()
+    for (i in 0 until coords.length()) {
+        val c = coords.getJSONArray(i)
+        pts.add(GeoPoint(c.getDouble(1), c.getDouble(0)))
+    }
+    val steps = ArrayList<Step>()
+    val legs = rt.getJSONArray("legs")
+    for (li in 0 until legs.length()) {
+        val st = legs.getJSONObject(li).getJSONArray("steps")
+        for (si in 0 until st.length()) {
+            val s = st.getJSONObject(si)
+            val mn = s.getJSONObject("maneuver")
+            val l = mn.getJSONArray("location")
+            steps.add(
+                Step(
+                    s.optString("name", ""),
+                    l.getDouble(1), l.getDouble(0),
+                    s.optDouble("distance", 0.0),
+                    mn.optString("type", ""),
+                    mn.optString("modifier", "")
+                )
+            )
+        }
+    }
+    return Route(pts, steps, rt.optDouble("distance", 0.0), rt.optDouble("duration", 0.0), dLat, dLon)
+}
+
+fun planRoute(ctx: Context, query: String, preLat: Double? = null, preLon: Double? = null) {
     val loc = bestLastLocation(ctx)
     if (loc != null && !Store.hasFix) {
         Store.lat = loc.latitude
@@ -149,69 +199,152 @@ fun planRoute(ctx: Context, query: String) {
         var err = ""
         var result: Route? = null
         try {
-            val g = JSONArray(
-                httpGet(
-                    "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=my&q=" +
-                        Uri.encode(query)
+            var dLat = preLat ?: 0.0
+            var dLon = preLon ?: 0.0
+            var ok = preLat != null && preLon != null
+            if (!ok) {
+                val g = JSONArray(
+                    httpGet(
+                        "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=my&q=" +
+                            Uri.encode(query)
+                    )
                 )
-            )
-            if (g.length() == 0) {
-                err = tr("nav_notfound")
-            } else {
-                val o = g.getJSONObject(0)
-                val dLat = o.getString("lat").toDouble()
-                val dLon = o.getString("lon").toDouble()
-                val url = "https://router.project-osrm.org/route/v1/driving/" +
-                    fromLon + "," + fromLat + ";" + dLon + "," + dLat +
-                    "?overview=full&geometries=geojson&steps=true"
-                val j = JSONObject(httpGet(url))
-                val routes = j.optJSONArray("routes")
-                if (routes == null || routes.length() == 0) {
-                    err = tr("nav_neterr")
+                if (g.length() == 0) {
+                    err = tr("nav_notfound")
                 } else {
-                    val rt = routes.getJSONObject(0)
-                    val coords = rt.getJSONObject("geometry").getJSONArray("coordinates")
-                    val pts = ArrayList<GeoPoint>()
-                    for (i in 0 until coords.length()) {
-                        val c = coords.getJSONArray(i)
-                        pts.add(GeoPoint(c.getDouble(1), c.getDouble(0)))
-                    }
-                    val steps = ArrayList<Step>()
-                    val legs = rt.getJSONArray("legs")
-                    for (li in 0 until legs.length()) {
-                        val st = legs.getJSONObject(li).getJSONArray("steps")
-                        for (si in 0 until st.length()) {
-                            val s = st.getJSONObject(si)
-                            val mn = s.getJSONObject("maneuver")
-                            val l = mn.getJSONArray("location")
-                            steps.add(
-                                Step(
-                                    s.optString("name", ""),
-                                    l.getDouble(1), l.getDouble(0),
-                                    s.optDouble("distance", 0.0),
-                                    mn.optString("type", ""),
-                                    mn.optString("modifier", "")
-                                )
-                            )
-                        }
-                    }
-                    result = Route(pts, steps, rt.optDouble("distance", 0.0), rt.optDouble("duration", 0.0))
+                    val o = g.getJSONObject(0)
+                    dLat = o.getString("lat").toDouble()
+                    dLon = o.getString("lon").toDouble()
+                    ok = true
                 }
+            }
+            if (ok) {
+                result = parseRoute(JSONObject(httpGet(osrmUrl(fromLat, fromLon, dLat, dLon))), dLat, dLon)
+                if (result == null) err = tr("nav_neterr")
             }
         } catch (e: Exception) {
             err = tr("nav_neterr")
         }
+        val res = result
         main.post {
             Nav.busy = false
-            if (result != null) {
-                Nav.route = result
+            if (res != null) {
+                Nav.route = res
                 Nav.destName = query
-                Nav.idx = if (result!!.steps.size > 1) 1 else 0
+                Nav.idx = if (res.steps.size > 1) 1 else 0
                 Nav.done = false
                 Nav.status = ""
+                Nav.pois.clear()
             } else {
                 Nav.status = err
             }
+        }
+    }.start()
+}
+
+fun reroute() {
+    val r = Nav.route ?: return
+    if (Nav.rerouting || !Store.hasFix) return
+    Nav.rerouting = true
+    val fLat = Store.lat
+    val fLon = Store.lon
+    val main = Handler(Looper.getMainLooper())
+    Thread {
+        var res: Route? = null
+        try {
+            res = parseRoute(JSONObject(httpGet(osrmUrl(fLat, fLon, r.destLat, r.destLon))), r.destLat, r.destLon)
+        } catch (e: Exception) {
+            // keep the old route and try again later
+        }
+        val rr = res
+        main.post {
+            Nav.rerouting = false
+            if (rr != null && Nav.route != null) {
+                Nav.route = rr
+                Nav.idx = if (rr.steps.size > 1) 1 else 0
+                Nav.done = false
+            }
+        }
+    }.start()
+}
+
+fun offRouteM(r: Route, lat: Double, lon: Double): Double {
+    var best = Double.MAX_VALUE
+    val kx = Math.cos(Math.toRadians(lat)) * 111320.0
+    for (pt in r.points) {
+        val dx = (lon - pt.longitude) * kx
+        val dy = (lat - pt.latitude) * 110540.0
+        val d = Math.sqrt(dx * dx + dy * dy)
+        if (d < best) best = d
+    }
+    return best
+}
+
+fun fetchRoadInfo(lat: Double, lon: Double) {
+    val main = Handler(Looper.getMainLooper())
+    Thread {
+        var limit = 0
+        var cam = -1
+        try {
+            val q = "[out:json][timeout:10];(way(around:20,$lat,$lon)[highway][maxspeed];" +
+                "node(around:600,$lat,$lon)[highway=speed_camera];);out center;"
+            val j = JSONObject(httpGet("https://overpass-api.de/api/interpreter?data=" + Uri.encode(q)))
+            val els = j.optJSONArray("elements") ?: JSONArray()
+            var best = Double.MAX_VALUE
+            for (i in 0 until els.length()) {
+                val e = els.getJSONObject(i)
+                if (e.optString("type") == "way") {
+                    val ms = e.optJSONObject("tags")?.optString("maxspeed", "") ?: ""
+                    val v = Regex("\\d+").find(ms)?.value?.toIntOrNull()
+                    if (v != null && limit == 0) limit = v
+                } else if (e.optString("type") == "node") {
+                    val d = distM(lat, lon, e.optDouble("lat"), e.optDouble("lon"))
+                    if (d < best) best = d
+                }
+            }
+            if (best < 600.0) cam = best.toInt()
+        } catch (e: Exception) {
+            // no data this time
+        }
+        main.post {
+            Nav.limit = limit
+            Nav.camM = cam
+        }
+    }.start()
+}
+
+fun fetchPois(kind: String) {
+    if (!Store.hasFix) {
+        Nav.status = tr("nav_nogps")
+        return
+    }
+    val lat = Store.lat
+    val lon = Store.lon
+    val filter = when (kind) {
+        "fuel" -> "[amenity=fuel]"
+        "food" -> "[amenity~\"restaurant|fast_food|cafe\"]"
+        else -> "[amenity=parking]"
+    }
+    val main = Handler(Looper.getMainLooper())
+    Nav.status = tr("nav_search")
+    Thread {
+        val out = ArrayList<Poi>()
+        try {
+            val q = "[out:json][timeout:15];node(around:3000,$lat,$lon)$filter;out 20;"
+            val j = JSONObject(httpGet("https://overpass-api.de/api/interpreter?data=" + Uri.encode(q)))
+            val els = j.optJSONArray("elements") ?: JSONArray()
+            for (i in 0 until els.length()) {
+                val e = els.getJSONObject(i)
+                val name = e.optJSONObject("tags")?.optString("name", "") ?: ""
+                out.add(Poi(name.ifEmpty { kind }, e.optDouble("lat"), e.optDouble("lon")))
+            }
+        } catch (e: Exception) {
+            // ignore
+        }
+        main.post {
+            Nav.pois.clear()
+            Nav.pois.addAll(out)
+            Nav.status = if (out.isEmpty()) tr("poi_none") else ""
         }
     }.start()
 }
@@ -286,6 +419,21 @@ fun NavScreen() {
         openNav(ctx, app, q.trim(), split)
     }
 
+    fun beginTo(name: String, lat: Double, lon: Double) {
+        if (!hasLocationPermission(ctx)) {
+            launcher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+            return
+        }
+        if (!Store.running) startTrip(ctx, "client")
+        planRoute(ctx, name, lat, lon)
+    }
+
+    var follow by remember { mutableStateOf(true) }
     val r = Nav.route
     // advance through steps as the car reaches each turn
     LaunchedEffect(Store.lat, Store.lon, Nav.route) {
@@ -300,6 +448,34 @@ fun NavScreen() {
                     Nav.idx = Nav.idx + 1
                 }
             }
+        }
+    }
+
+    LaunchedEffect(Store.lat, Store.lon, Nav.route) {
+        val rt = Nav.route
+        if (rt != null && !Nav.done && Store.hasFix) {
+            if (offRouteM(rt, Store.lat, Store.lon) > 60.0) {
+                Nav.off = Nav.off + 1
+                if (Nav.off >= 3) {
+                    Nav.off = 0
+                    reroute()
+                }
+            } else {
+                Nav.off = 0
+            }
+        }
+    }
+    LaunchedEffect(Store.lat, Store.lon) {
+        val t = System.currentTimeMillis()
+        if (Store.hasFix && Store.speedKmh > 3.0 && t - Nav.lastInfo > 20000L) {
+            Nav.lastInfo = t
+            fetchRoadInfo(Store.lat, Store.lon)
+        }
+    }
+    val camBucket = if (Nav.camM in 0..400) 1 else 0
+    LaunchedEffect(camBucket) {
+        if (camBucket == 1) {
+            ttsRef[0]?.speak(pick("Speed camera ahead", "Kamera laju di hadapan"), TextToSpeech.QUEUE_ADD, null, "cam")
         }
     }
 
@@ -533,6 +709,10 @@ fun NavScreen() {
                 m.setMultiTouchControls(true)
                 m.controller.setZoom(16.0)
                 m.controller.setCenter(GeoPoint(3.139, 101.6869))
+                m.setOnTouchListener { _, ev ->
+                    if (ev.action == android.view.MotionEvent.ACTION_MOVE) follow = false
+                    false
+                }
                 mapRef[0] = m
                 m
             },
@@ -546,13 +726,37 @@ fun NavScreen() {
                     pl.outlinePaint.strokeWidth = 16f
                     m.overlays.add(pl)
                 }
+                for (poi in Nav.pois.toList()) {
+                    val pm = Marker(m)
+                    pm.position = GeoPoint(poi.lat, poi.lon)
+                    pm.title = poi.name
+                    pm.setOnMarkerClickListener { _, _ ->
+                        beginTo(poi.name, poi.lat, poi.lon)
+                        true
+                    }
+                    m.overlays.add(pm)
+                }
                 if (Store.hasFix) {
                     val me = GeoPoint(Store.lat, Store.lon)
                     val mk = Marker(m)
                     mk.position = me
                     mk.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    val dot = android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.OvalShape())
+                    dot.setIntrinsicWidth(44)
+                    dot.setIntrinsicHeight(44)
+                    dot.paint.color = AColor.parseColor("#0A84FF")
+                    mk.icon = dot
                     m.overlays.add(mk)
-                    m.controller.animateTo(me)
+                    if (follow) {
+                        m.controller.setCenter(me)
+                        if (rt != null) {
+                            m.setMapOrientation((-Store.bearing).toFloat())
+                            val z = if (Store.speedKmh > 70.0) 15.5 else if (Store.speedKmh > 40.0) 16.5 else 17.5
+                            m.controller.setZoom(z)
+                        } else {
+                            m.setMapOrientation(0f)
+                        }
+                    }
                 }
                 m.invalidate()
             }
@@ -624,6 +828,14 @@ fun NavScreen() {
                             }
                         }
                     }
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Chip(tr("poi_fuel"), false) { fetchPois("fuel") }
+                        Chip(tr("poi_food"), false) { fetchPois("food") }
+                        Chip(tr("poi_park"), false) { fetchPois("parking") }
+                    }
                     if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill(tr("nav_start"), false, Modifier.weight(1f)) { begin(dest) }
@@ -649,9 +861,47 @@ fun NavScreen() {
                         DotText(fmtKm(Store.liveMeters), 3.dp, Color(0xFFF2F2F7))
                     }
                     Widget("km/h", Modifier.weight(1f), {}) {
-                        DotText(String.format(Locale.US, "%.0f", Store.speedKmh), 3.dp, Color(0xFFF2F2F7))
+                        DotText(
+                            String.format(Locale.US, "%.0f", Store.speedKmh), 3.dp,
+                            if (Nav.limit > 0 && Store.speedKmh > Nav.limit + 5) Color(0xFFFF453A) else Color(0xFFF2F2F7)
+                        )
                     }
                 }
+            }
+        }
+
+        Column(
+            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (Nav.limit > 0) {
+                Box(
+                    Modifier.size(58.dp).clip(CircleShape).background(Color.White).border(5.dp, Red, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(Nav.limit.toString(), color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (Nav.camM in 0..600) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE8B45A))
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(tr("camera") + " " + Nav.camM + " m", color = Color(0xFF3A2E12), fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium)
+                }
+            }
+            if (Nav.rerouting) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0xE60B0B0C))
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(tr("rerouting"), color = Color(0xFFF2F2F7), fontSize = 13.sp)
+                }
+            }
+            if (!follow) {
+                Pill(tr("recenter"), true) { follow = true }
             }
         }
 

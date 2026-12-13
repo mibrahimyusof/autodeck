@@ -73,6 +73,7 @@ object Store {
     var runPurpose by mutableStateOf("client")
     var liveMeters by mutableDoubleStateOf(0.0)
     var speedKmh by mutableDoubleStateOf(0.0)
+    var bearing by mutableDoubleStateOf(0.0)
     var lat by mutableDoubleStateOf(0.0)
     var lon by mutableDoubleStateOf(0.0)
     var hasFix by mutableStateOf(false)

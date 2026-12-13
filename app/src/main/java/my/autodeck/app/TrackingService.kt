@@ -53,6 +53,7 @@ class TrackingService : Service(), LocationListener {
         Store.lat = location.latitude
         Store.lon = location.longitude
         Store.hasFix = true
+        if (location.hasBearing() && location.speed > 1.5f) Store.bearing = location.bearing.toDouble()
         Store.speedKmh = if (location.hasSpeed()) location.speed * 3.6 else 0.0
         if (location.hasAccuracy() && location.accuracy > 40f) return
         val p = last
