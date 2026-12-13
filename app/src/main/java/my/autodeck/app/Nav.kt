@@ -10,7 +10,15 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
@@ -47,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONArray
 import org.json.JSONObject
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -81,6 +90,7 @@ object Nav {
     var idx by mutableIntStateOf(1)
     var done by mutableStateOf(false)
     var mapOpen by mutableStateOf(false)
+    var apps by mutableStateOf(false)
 }
 
 fun distM(a: Double, b: Double, c: Double, d: Double): Double {
@@ -346,7 +356,7 @@ fun NavScreen() {
             goApp(app, dest)
         }
     }
-    if (r == null && !Nav.mapOpen) {
+    if (Nav.apps) {
         Box(Modifier.fillMaxSize().background(p.bg)) {
         if (Store.wallpaper) Wallpaper()
         Column(
@@ -422,7 +432,7 @@ fun NavScreen() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Tile(tr("phone"), "P", Color(0xFF0A84FF), Modifier.weight(1f)) { openDialer(ctx, split) }
-                Tile(tr("map_open"), "+", Color(0xFF7FB59A), Modifier.weight(1f)) { Nav.mapOpen = true }
+                Tile(tr("map_open"), "+", Color(0xFF7FB59A), Modifier.weight(1f)) { Nav.apps = false }
             }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -447,10 +457,9 @@ fun NavScreen() {
             modifier = Modifier.fillMaxSize(),
             factory = { c ->
                 val m = MapView(c)
-                m.setTileSource(TileSourceFactory.MAPNIK)
+                m.setTileSource(XYTileSource("CartoDark", 0, 19, 256, ".png", arrayOf("https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/")))
                 m.setMultiTouchControls(true)
                 m.controller.setZoom(16.0)
-                m.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
                 m.controller.setCenter(GeoPoint(3.139, 101.6869))
                 mapRef[0] = m
                 m
@@ -478,19 +487,18 @@ fun NavScreen() {
         )
 
         Column(
-            Modifier.fillMaxSize().padding(12.dp),
+            Modifier.fillMaxSize().padding(start = 76.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // top
             if (r != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
-                            .background(Color(0xFF0B0B0C)).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .background(Color(0xE60B0B0C)).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (Nav.done) {
-                            Text(tr("nav_arrived"), color = Color(0xFFF2F2F7), fontSize = 24.sp,
+                            Text(tr("nav_arrived"), color = Color(0xFFF2F2F7), fontSize = 22.sp,
                                 fontWeight = FontWeight.Medium)
                         } else {
                             Text(tr("nav_next").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
@@ -499,120 +507,90 @@ fun NavScreen() {
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 val big = if (dNext >= 1000.0) String.format(Locale.US, "%.1f", dNext / 1000.0)
                                 else Math.round(dNext).toString()
-                                Text(big, color = Color(0xFFF2F2F7), fontSize = 44.sp,
-                                    fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                DotText(big, 6.dp, Color(0xFFF2F2F7))
                                 Text(if (dNext >= 1000.0) "KM" else "M", color = Color(0xFF8E8E93),
-                                    fontSize = 14.sp, fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.padding(bottom = 8.dp))
+                                    fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                             }
                             Text(turn + if (street.isNotEmpty()) " | $street" else "",
                                 color = Color(0xFFF2F2F7), fontSize = 17.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     Column(
-                        Modifier.clip(RoundedCornerShape(28.dp)).background(p.card).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Modifier.clip(RoundedCornerShape(28.dp)).background(Color(0xE60B0B0C)).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Label(tr("nav_arrive"))
+                        Text(tr("nav_arrive").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
+                            letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
                         val secs = remain / r.meters.coerceAtLeast(1.0) * r.seconds
-                        Text(
+                        DotText(
                             fmtTime(System.currentTimeMillis() + (secs * 1000.0).toLong(), "HH:mm"),
-                            color = p.text, fontSize = 34.sp, fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold
+                            4.dp, Color(0xFFF2F2F7)
                         )
                         Text(
                             Math.round(secs / 60.0).toString() + " min | " +
                                 String.format(Locale.US, "%.1f", remain / 1000.0) + " km",
-                            color = p.sub, fontSize = 13.sp
+                            color = Color(0xFF8E8E93), fontSize = 13.sp
                         )
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
-                                .background(Color(0xFF0B0B0C)).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(tr("speed").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
-                                letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
-                            Row(verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(String.format(Locale.US, "%.0f", Store.speedKmh), color = Color(0xFFF2F2F7),
-                                    fontSize = 52.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                                Text("KM/H", color = Color(0xFF8E8E93), fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 10.dp))
-                            }
-                        }
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(p.card).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Label(tr("trip"))
-                            Text(fmtKm(Store.liveMeters) + " km", color = p.text, fontSize = 30.sp,
-                                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                            Text("RM " + fmtRm(Store.liveMeters / 1000.0 * Store.rate), color = p.sub, fontSize = 13.sp)
-                        }
-                    }
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF2F5A47))
-                            .padding(horizontal = 18.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            if (Store.running) tr("tracking") else tr("ready"),
-                            color = Color(0xFF7FB59A), fontSize = 13.sp
-                        )
-                    }
-                }
-            }
-
-            // bottom
-            if (r != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Pill(tr("gmaps"), false, Modifier.weight(1f)) { openNav(ctx, "gmaps", Nav.destName, split) }
-                    Pill(tr("waze"), false, Modifier.weight(1f)) { openNav(ctx, "waze", Nav.destName, split) }
-                    Pill(tr("nav_end"), true, Modifier.weight(1f)) { endNav() }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF0B0B0C))
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
-                        if (Store.places.isNotEmpty()) {
-                            Row(
-                                Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                for (pl in Store.places.toList()) {
-                                    Chip(pl.name, false) { dest = pl.query }
-                                }
-                            }
-                        }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xE60B0B0C))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(tr("where_to").uppercase(), color = Color(0xFF8E8E93), fontSize = 11.sp,
+                        letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace)
+                    Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
+                    if (Store.places.isNotEmpty()) {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Chip(tr("split"), split) { split = !split }
-                            Chip(tr("save_place"), false) {
-                                if (dest.isNotBlank()) {
-                                    Store.places.add(Place(System.currentTimeMillis(), dest.trim(), dest.trim()))
-                                    Store.save()
-                                }
+                            for (pl in Store.places.toList()) {
+                                Chip(pl.name, false) { dest = pl.query }
                             }
                         }
-                        if (split) Msg(tr("split_help"))
-                        if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 14.sp)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Cap(tr("back"), "", Modifier.weight(1f)) { Nav.mapOpen = false }
-                        Cap(tr("nav_start"), tr("in_app"), Modifier.weight(1f)) { begin(dest) }
+                    if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(tr("nav_start"), false, Modifier.weight(1f)) { begin(dest) }
+                        Pill(tr("apps"), false, Modifier.weight(1f)) { Nav.apps = true }
                     }
                 }
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (r != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Cap(tr("gmaps"), tr("live"), Modifier.weight(1f)) { openNav(ctx, "gmaps", Nav.destName, split) }
+                        Cap(tr("waze"), tr("live"), Modifier.weight(1f)) { openNav(ctx, "waze", Nav.destName, split) }
+                        Cap(tr("nav_end"), "", Modifier.weight(1f)) { endNav() }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Widget(tr("playing"), Modifier.weight(1.3f), { Store.tab = 1 }) {
+                        Text(Store.nowTitle.ifEmpty { "-" }, color = Color(0xFFF2F2F7), fontSize = 12.sp,
+                            maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                    }
+                    Widget(tr("trip"), Modifier.weight(1f), { Store.tab = 3 }) {
+                        DotText(fmtKm(Store.liveMeters), 3.dp, Color(0xFFF2F2F7))
+                    }
+                    Widget("km/h", Modifier.weight(1f), {}) {
+                        DotText(String.format(Locale.US, "%.0f", Store.speedKmh), 3.dp, Color(0xFFF2F2F7))
+                    }
+                }
+            }
+        }
+
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            RailIcon(0, true) { Nav.apps = false }
+            RailIcon(1, false) { Store.tab = 1 }
+            RailIcon(2, false) { openDialer(ctx, split) }
+            RailIcon(3, false) { Nav.apps = true }
         }
     }
 }
@@ -646,5 +624,105 @@ fun Tile(label: String, glyph: String, tint: Color, modifier: Modifier, onClick:
             Text(glyph, color = Color(0xFF0B0B0C), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Text(label, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+    }
+}
+
+private val GL = mapOf(
+    '0' to listOf("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
+    '1' to listOf("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
+    '2' to listOf("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
+    '3' to listOf("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
+    '4' to listOf("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
+    '5' to listOf("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
+    '6' to listOf("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
+    '7' to listOf("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
+    '8' to listOf("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
+    '9' to listOf("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+    ':' to listOf("0", "0", "1", "0", "1", "0", "0"),
+    '.' to listOf("0", "0", "0", "0", "0", "0", "1")
+)
+
+@Composable
+fun DotText(text: String, dot: Dp, color: Color) {
+    val density = LocalDensity.current
+    val d = with(density) { dot.toPx() }
+    var wPx = 0f
+    for (ch in text) {
+        val g = GL[ch] ?: continue
+        wPx += (g[0].length + 1) * d
+    }
+    wPx -= d
+    if (wPx < 1f) wPx = 1f
+    Canvas(Modifier.size(with(density) { wPx.toDp() }, dot * 7)) {
+        var x = 0f
+        for (ch in text) {
+            val g = GL[ch] ?: continue
+            for (r in 0 until 7) {
+                for (q in 0 until g[0].length) {
+                    if (g[r][q] == '1') {
+                        drawCircle(color, d * 0.4f, Offset(x + q * d + d / 2, r * d + d / 2))
+                    }
+                }
+            }
+            x += (g[0].length + 1) * d
+        }
+    }
+}
+
+@Composable
+fun Widget(label: String, modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Row(
+        modifier.height(64.dp).clip(RoundedCornerShape(32.dp)).background(Color(0xE60B0B0C))
+            .clickable { onClick() }.padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label.uppercase(), color = Color(0xFF8E8E93), fontSize = 9.sp, letterSpacing = 1.sp,
+            fontFamily = FontFamily.Monospace, maxLines = 1)
+        content()
+    }
+}
+
+@Composable
+fun RailIcon(kind: Int, selected: Boolean, onClick: () -> Unit) {
+    val stroke = if (selected) Color(0xFF7FB59A) else Color(0xFF8E8E93)
+    Box(
+        Modifier.size(52.dp).clip(RoundedCornerShape(26.dp))
+            .background(if (selected) Color(0xFF1C1C1E) else Color(0x990B0B0C))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(26.dp)) {
+            val w = size.width
+            val sw = Stroke(width = w * 0.09f)
+            when (kind) {
+                0 -> {
+                    drawCircle(stroke, w * 0.26f, Offset(w * 0.5f, w * 0.4f), style = sw)
+                    drawCircle(stroke, w * 0.07f, Offset(w * 0.5f, w * 0.4f))
+                    drawLine(stroke, Offset(w * 0.5f, w * 0.66f), Offset(w * 0.5f, w * 0.92f), w * 0.09f)
+                }
+                1 -> {
+                    drawCircle(stroke, w * 0.14f, Offset(w * 0.28f, w * 0.78f), style = sw)
+                    drawCircle(stroke, w * 0.14f, Offset(w * 0.72f, w * 0.68f), style = sw)
+                    drawLine(stroke, Offset(w * 0.42f, w * 0.78f), Offset(w * 0.42f, w * 0.2f), w * 0.09f)
+                    drawLine(stroke, Offset(w * 0.86f, w * 0.68f), Offset(w * 0.86f, w * 0.1f), w * 0.09f)
+                    drawLine(stroke, Offset(w * 0.42f, w * 0.2f), Offset(w * 0.86f, w * 0.1f), w * 0.09f)
+                }
+                2 -> {
+                    drawRoundRect(stroke, Offset(w * 0.25f, w * 0.05f), Size(w * 0.5f, w * 0.9f),
+                        CornerRadius(w * 0.1f), style = sw)
+                    drawLine(stroke, Offset(w * 0.45f, w * 0.8f), Offset(w * 0.55f, w * 0.8f), w * 0.07f)
+                }
+                else -> {
+                    val s = w * 0.36f
+                    for (i in 0..1) {
+                        for (j in 0..1) {
+                            drawRoundRect(stroke, Offset(w * 0.1f + i * w * 0.46f, w * 0.1f + j * w * 0.46f),
+                                Size(s, s), CornerRadius(w * 0.07f), style = sw)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -32,7 +32,7 @@ val extraEn = mapOf(
     "every_km" to "Every (km)", "add_reminder" to "Add reminder", "done" to "Done",
     "due_in" to "due in", "overdue" to "overdue by", "save" to "Save",
     "need_odo" to "Set the odometer first.", "kml" to "km/L", "cost_km" to "RM per km",
-    "last" to "Recent fill-ups", "fix_input" to "Check the numbers and try again."
+    "last" to "Recent fill-ups", "apps" to "Apps", "playing" to "Playing", "fix_input" to "Check the numbers and try again."
 )
 
 val extraMs = mapOf(
@@ -52,7 +52,7 @@ val extraMs = mapOf(
     "every_km" to "Setiap (km)", "add_reminder" to "Tambah peringatan", "done" to "Siap",
     "due_in" to "lagi", "overdue" to "lewat", "save" to "Simpan",
     "need_odo" to "Tetapkan odometer dahulu.", "kml" to "km/L", "cost_km" to "RM per km",
-    "last" to "Isi minyak terkini", "fix_input" to "Semak nombor dan cuba lagi."
+    "last" to "Isi minyak terkini", "apps" to "Apl", "playing" to "Dimainkan", "fix_input" to "Semak nombor dan cuba lagi."
 )
 
 @Composable

@@ -3,6 +3,7 @@ package my.autodeck.app
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,6 +49,8 @@ data class MsgItem(val from: String, val text: String, val time: Long)
 data class Place(val id: Long, val name: String, val query: String)
 
 object Store {
+    var tab by mutableIntStateOf(0)
+    var nowTitle by mutableStateOf("")
     val fuels = mutableStateListOf<Fuel>()
     val cares = mutableStateListOf<Care>()
     val messages = mutableStateListOf<MsgItem>()

@@ -143,6 +143,7 @@ fun MediaScreen() {
             val md = c?.metadata
             title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
             artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
+            Store.nowTitle = title
             val st = c?.playbackState
             playing = st?.state == PlaybackState.STATE_PLAYING
             pos = if (st != null) {

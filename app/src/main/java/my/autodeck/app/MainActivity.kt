@@ -112,10 +112,9 @@ fun App() {
     }
     val pal = if (dark) DarkPal else LightPal
     CompositionLocalProvider(LocalPal provides pal) {
-        var tab by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().background(pal.bg)) {
             Box(Modifier.weight(1f)) {
-                when (tab) {
+                when (Store.tab) {
                     0 -> NavScreen()
                     1 -> MediaScreen()
                     2 -> CarScreen()
@@ -123,7 +122,7 @@ fun App() {
                     else -> SettingsScreen()
                 }
             }
-            NavBar(tab) { tab = it }
+            NavBar(Store.tab) { Store.tab = it }
         }
     }
 }
