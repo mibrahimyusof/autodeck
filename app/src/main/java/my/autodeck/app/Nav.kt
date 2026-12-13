@@ -189,18 +189,27 @@ fun planRoute(ctx: Context, query: String, preLat: Double? = null, preLon: Doubl
         Store.lon = loc.longitude
         Store.hasFix = true
     }
-    if (!Store.hasFix) {
-        Nav.status = tr("nav_nogps")
-        return
-    }
-    val fromLat = Store.lat
-    val fromLon = Store.lon
     Nav.busy = true
-    Nav.status = tr("nav_search")
+    Nav.status = if (Store.hasFix) tr("nav_search") else pick("Getting GPS... (up to 25 s)", "Mencari GPS... (sehingga 25 s)")
     val main = Handler(Looper.getMainLooper())
     Thread {
         var err = ""
         var result: Route? = null
+        var waited = 0
+        while (!Store.hasFix && waited < 25) {
+            Thread.sleep(1000)
+            waited++
+        }
+        val fromLat = Store.lat
+        val fromLon = Store.lon
+        if (!Store.hasFix) {
+            main.post {
+                Nav.busy = false
+                Nav.status = tr("nav_nogps")
+            }
+            return@Thread
+        }
+        main.post { Nav.status = tr("nav_search") }
         try {
             var dLat = preLat ?: 0.0
             var dLon = preLon ?: 0.0
@@ -712,6 +721,7 @@ fun NavScreen() {
                 )
                 m.overlayManager.tilesOverlay.setColorFilter(android.graphics.ColorMatrixColorFilter(cm))
                 m.setMultiTouchControls(true)
+                m.zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
                 m.controller.setZoom(16.0)
                 m.controller.setCenter(GeoPoint(3.139, 101.6869))
                 m.setOnTouchListener { _, ev ->
@@ -915,7 +925,7 @@ fun NavScreen() {
                     Text(tr("rerouting"), color = Color(0xFFF2F2F7), fontSize = 13.sp)
                 }
             }
-            if (!follow) {
+            if (!follow && r != null) {
                 Pill(tr("recenter"), true) { follow = true }
             }
         }
