@@ -433,6 +433,7 @@ fun NavScreen() {
         planRoute(ctx, name, lat, lon)
     }
 
+    LyricsTicker()
     var follow by remember { mutableStateOf(true) }
     val r = Nav.route
     // advance through steps as the car reaches each turn
@@ -850,6 +851,16 @@ fun NavScreen() {
                         Cap(tr("gmaps"), tr("live"), Modifier.weight(1f)) { openNav(ctx, "gmaps", Nav.destName, split) }
                         Cap(tr("waze"), tr("live"), Modifier.weight(1f)) { openNav(ctx, "waze", Nav.destName, split) }
                         Cap(tr("nav_end"), "", Modifier.weight(1f)) { endNav() }
+                    }
+                }
+                if (Store.lyric.isNotEmpty()) {
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xE60B0B0C))
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(Store.lyric, color = Color(0xFFF2F2F7), fontSize = 18.sp, fontWeight = FontWeight.Medium,
+                            maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

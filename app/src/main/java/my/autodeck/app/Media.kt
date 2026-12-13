@@ -249,3 +249,50 @@ fun MediaScreen() {
 fun Column2(p: Pal, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Card(content)
 }
+
+
+@Composable
+fun LyricsTicker() {
+    val ctx = LocalContext.current
+    val enabled = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        val msm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+        var lrc: List<Pair<Long, String>> = emptyList()
+        var lyricsFor = ""
+        while (true) {
+            val c: MediaController? = try {
+                msm.getActiveSessions(ComponentName(ctx, MediaListener::class.java)).firstOrNull()
+            } catch (e: SecurityException) {
+                null
+            }
+            val md = c?.metadata
+            val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
+            val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
+            Store.nowTitle = title
+            val st = c?.playbackState
+            var pos = 0L
+            if (st != null) {
+                pos = st.position
+                if (st.state == PlaybackState.STATE_PLAYING) {
+                    pos += ((SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+                }
+            }
+            val key = "$artist|$title"
+            if (title.isNotEmpty() && key != lyricsFor) {
+                lyricsFor = key
+                lrc = emptyList()
+                Store.lyric = ""
+                fetchLyrics(artist, title) { l, _ -> lrc = l }
+            }
+            if (title.isEmpty()) {
+                lyricsFor = ""
+                Store.lyric = ""
+            } else {
+                val i = lrc.indexOfLast { it.first <= pos }
+                Store.lyric = if (i >= 0) lrc[i].second else ""
+            }
+            delay(500)
+        }
+    }
+}

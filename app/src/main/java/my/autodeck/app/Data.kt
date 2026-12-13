@@ -51,6 +51,7 @@ data class Place(val id: Long, val name: String, val query: String)
 object Store {
     var tab by mutableIntStateOf(0)
     var nowTitle by mutableStateOf("")
+    var lyric by mutableStateOf("")
     val fuels = mutableStateListOf<Fuel>()
     val cares = mutableStateListOf<Care>()
     val messages = mutableStateListOf<MsgItem>()
