@@ -270,7 +270,11 @@ fun LyricsTicker() {
             val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
             val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
             Store.nowTitle = title
+            Store.nowArtist = artist
+            Store.mediaCtrl = c
+            Store.art = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             val st = c?.playbackState
+            Store.playing = st?.state == PlaybackState.STATE_PLAYING
             var pos = 0L
             if (st != null) {
                 pos = st.position

@@ -52,6 +52,10 @@ object Store {
     var tab by mutableIntStateOf(0)
     var nowTitle by mutableStateOf("")
     var lyric by mutableStateOf("")
+    var nowArtist by mutableStateOf("")
+    var playing by mutableStateOf(false)
+    var art by mutableStateOf<android.graphics.Bitmap?>(null)
+    var mediaCtrl: android.media.session.MediaController? = null
     val fuels = mutableStateListOf<Fuel>()
     val cares = mutableStateListOf<Care>()
     val messages = mutableStateListOf<MsgItem>()
