@@ -555,6 +555,14 @@ fun SettingsScreen() {
     ) {
         item { Heading(tr("settings")) }
         item {
+            val ver = try {
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+            } catch (e: Exception) {
+                ""
+            }
+            Msg("Autodeck " + ver)
+        }
+        item {
             Card {
                 Label(tr("theme"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

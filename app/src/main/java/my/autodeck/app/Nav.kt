@@ -689,12 +689,12 @@ fun Tile(label: String, glyph: String, tint: Color, modifier: Modifier, onClick:
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(tint).padding(horizontal = 17.dp),
+            Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(tint).padding(horizontal = 15.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(glyph, color = Color(0xFF0B0B0C), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
-        Text(label, color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+        Text(label, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
