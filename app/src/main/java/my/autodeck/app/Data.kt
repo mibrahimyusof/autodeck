@@ -39,9 +39,24 @@ data class Expense(
     val receipt: String = ""
 )
 
+data class Fuel(val id: Long, val time: Long, val odo: Double, val litres: Double, val rm: Double)
+
+data class Care(val id: Long, val name: String, val everyKm: Double, val lastOdo: Double)
+
+data class MsgItem(val from: String, val text: String, val time: Long)
+
 data class Place(val id: Long, val name: String, val query: String)
 
 object Store {
+    val fuels = mutableStateListOf<Fuel>()
+    val cares = mutableStateListOf<Care>()
+    val messages = mutableStateListOf<MsgItem>()
+    var odo by mutableDoubleStateOf(0.0)
+    var tng by mutableDoubleStateOf(-1.0)
+    var theme by mutableStateOf("auto")
+    var accent by mutableStateOf("green")
+    var wallpaper by mutableStateOf(true)
+    var readAloud by mutableStateOf(false)
     val places = mutableStateListOf<Place>()
     val trips = mutableStateListOf<Trip>()
     val visits = mutableStateListOf<Visit>()
@@ -69,6 +84,24 @@ object Store {
             val o = JSONObject(f.readText())
             rate = o.optDouble("rate", 0.60)
             lang = o.optString("lang", "en")
+            odo = o.optDouble("odo", 0.0)
+            tng = o.optDouble("tng", -1.0)
+            theme = o.optString("theme", "auto")
+            accent = o.optString("accent", "green")
+            wallpaper = o.optBoolean("wall", true)
+            readAloud = o.optBoolean("read", false)
+            fuels.clear()
+            val fa = o.optJSONArray("fuels") ?: JSONArray()
+            for (i in 0 until fa.length()) {
+                val j = fa.getJSONObject(i)
+                fuels.add(Fuel(j.optLong("id"), j.optLong("t"), j.optDouble("o"), j.optDouble("l"), j.optDouble("r")))
+            }
+            cares.clear()
+            val ca = o.optJSONArray("cares") ?: JSONArray()
+            for (i in 0 until ca.length()) {
+                val j = ca.getJSONObject(i)
+                cares.add(Care(j.optLong("id"), j.optString("n", ""), j.optDouble("e"), j.optDouble("l")))
+            }
             trips.clear()
             val ta = o.optJSONArray("trips") ?: JSONArray()
             for (i in 0 until ta.length()) {
@@ -120,6 +153,33 @@ object Store {
             val o = JSONObject()
             o.put("rate", rate)
             o.put("lang", lang)
+            o.put("odo", odo)
+            o.put("tng", tng)
+            o.put("theme", theme)
+            o.put("accent", accent)
+            o.put("wall", wallpaper)
+            o.put("read", readAloud)
+            val fa = JSONArray()
+            for (f in fuels) {
+                val j = JSONObject()
+                j.put("id", f.id)
+                j.put("t", f.time)
+                j.put("o", f.odo)
+                j.put("l", f.litres)
+                j.put("r", f.rm)
+                fa.put(j)
+            }
+            o.put("fuels", fa)
+            val ca = JSONArray()
+            for (c in cares) {
+                val j = JSONObject()
+                j.put("id", c.id)
+                j.put("n", c.name)
+                j.put("e", c.everyKm)
+                j.put("l", c.lastOdo)
+                ca.put(j)
+            }
+            o.put("cares", ca)
             val ta = JSONArray()
             for (t in trips) {
                 val j = JSONObject()

@@ -2,6 +2,8 @@ package my.autodeck.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -73,8 +75,20 @@ val DarkPal = Pal(
 )
 val LocalPal = staticCompositionLocalOf { LightPal }
 
-val Green = Color(0xFF2F5A47)
-val GreenText = Color(0xFFDDEBE3)
+val Green: Color
+    get() = when (Store.accent) {
+        "blue" -> Color(0xFF1F4E79)
+        "amber" -> Color(0xFF7A5200)
+        "pink" -> Color(0xFF7A2A4F)
+        else -> Color(0xFF2F5A47)
+    }
+val GreenText: Color
+    get() = when (Store.accent) {
+        "blue" -> Color(0xFFD6E8FA)
+        "amber" -> Color(0xFFFFF4DC)
+        "pink" -> Color(0xFFFBE0EC)
+        else -> Color(0xFFDDEBE3)
+    }
 val Red = Color(0xFFFF453A)
 
 class MainActivity : ComponentActivity() {
@@ -91,16 +105,21 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App() {
-    val pal = if (isSystemInDarkTheme()) DarkPal else LightPal
+    val dark = when (Store.theme) {
+        "day" -> false
+        "night" -> true
+        else -> isSystemInDarkTheme()
+    }
+    val pal = if (dark) DarkPal else LightPal
     CompositionLocalProvider(LocalPal provides pal) {
-        var tab by remember { mutableStateOf(1) }
+        var tab by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize().background(pal.bg)) {
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    0 -> TripsScreen()
-                    1 -> NavScreen()
-                    2 -> SitesScreen()
-                    3 -> ExpensesScreen()
+                    0 -> NavScreen()
+                    1 -> MediaScreen()
+                    2 -> CarScreen()
+                    3 -> BusinessScreen()
                     else -> SettingsScreen()
                 }
             }
@@ -112,7 +131,7 @@ fun App() {
 @Composable
 fun NavBar(tab: Int, onTab: (Int) -> Unit) {
     val p = LocalPal.current
-    val names = listOf(tr("trips"), tr("navigate"), tr("sites"), tr("expenses"), tr("settings"))
+    val names = listOf(tr("drive"), tr("media"), tr("car"), tr("business"), tr("settings"))
     Row(
         Modifier.fillMaxWidth().background(p.card).padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
@@ -538,6 +557,35 @@ fun SettingsScreen() {
         item { Heading(tr("settings")) }
         item {
             Card {
+                Label(tr("theme"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip(tr("auto"), Store.theme == "auto") { Store.theme = "auto"; Store.save() }
+                    Chip(tr("day"), Store.theme == "day") { Store.theme = "day"; Store.save() }
+                    Chip(tr("night"), Store.theme == "night") { Store.theme = "night"; Store.save() }
+                }
+                Label(tr("accent"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Green", Store.accent == "green") { Store.accent = "green"; Store.save() }
+                    Chip("Blue", Store.accent == "blue") { Store.accent = "blue"; Store.save() }
+                    Chip("Amber", Store.accent == "amber") { Store.accent = "amber"; Store.save() }
+                    Chip("Pink", Store.accent == "pink") { Store.accent = "pink"; Store.save() }
+                }
+                Chip(tr("wallpaper"), Store.wallpaper) { Store.wallpaper = !Store.wallpaper; Store.save() }
+            }
+        }
+        item {
+            Card {
+                Chip(tr("read_aloud"), Store.readAloud) { Store.readAloud = !Store.readAloud; Store.save() }
+                Pill(tr("enable_access"), false, Modifier.fillMaxWidth()) {
+                    val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    ctx.startActivity(i)
+                }
+                Msg(tr("access_help"))
+            }
+        }
+        item {
+            Card {
                 Field(rate, {
                     rate = it
                     val v = it.replace(',', '.').toDoubleOrNull()
@@ -570,3 +618,26 @@ fun SettingsScreen() {
     }
 }
 
+
+
+@Composable
+fun BusinessScreen() {
+    var sub by remember { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Chip(tr("trips"), sub == 0) { sub = 0 }
+            Chip(tr("sites"), sub == 1) { sub = 1 }
+            Chip(tr("expenses"), sub == 2) { sub = 2 }
+        }
+        Box(Modifier.weight(1f)) {
+            when (sub) {
+                0 -> TripsScreen()
+                1 -> SitesScreen()
+                else -> ExpensesScreen()
+            }
+        }
+    }
+}

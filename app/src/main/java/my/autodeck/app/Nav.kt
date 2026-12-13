@@ -106,7 +106,7 @@ fun turnText(type: String, mod: String): String {
     }
 }
 
-private fun httpGet(url: String): String {
+fun httpGet(url: String): String {
     val c = URL(url).openConnection() as HttpURLConnection
     c.connectTimeout = 10000
     c.readTimeout = 15000
@@ -282,7 +282,12 @@ fun NavScreen() {
         if (rt != null && !Nav.done && Store.hasFix && Nav.idx < rt.steps.size) {
             val s = rt.steps[Nav.idx]
             if (distM(Store.lat, Store.lon, s.lat, s.lon) < 30.0) {
-                if (s.type == "arrive") Nav.done = true else Nav.idx = Nav.idx + 1
+                if (s.type == "arrive") {
+                    Nav.done = true
+                    if (Store.running) stopTrip(ctx)
+                } else {
+                    Nav.idx = Nav.idx + 1
+                }
             }
         }
     }
@@ -342,8 +347,10 @@ fun NavScreen() {
         }
     }
     if (r == null && !Nav.mapOpen) {
+        Box(Modifier.fillMaxSize().background(p.bg)) {
+        if (Store.wallpaper) Wallpaper()
         Column(
-            Modifier.fillMaxSize().background(p.bg).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -370,6 +377,14 @@ fun NavScreen() {
                     Text("RM " + fmtRm(Store.liveMeters / 1000.0 * Store.rate), color = p.sub, fontSize = 13.sp)
                 }
                 Pill(if (Store.running) tr("stop_trip") else tr("start_trip"), !Store.running) { toggleTrip() }
+            }
+            if (Store.messages.isNotEmpty()) {
+                Card {
+                    Label(tr("messages"))
+                    for (mi in Store.messages.take(3)) {
+                        Text(mi.from + ": " + mi.text, color = p.text, fontSize = 14.sp, maxLines = 2)
+                    }
+                }
             }
             Field(dest, { dest = it; Nav.status = "" }, tr("where_to"))
             if (Nav.status.isNotEmpty()) Text(Nav.status, color = Red, fontSize = 14.sp)
@@ -422,6 +437,7 @@ fun NavScreen() {
                 }
             }
             if (split) Msg(tr("split_help"))
+        }
         }
         return
     }

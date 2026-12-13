@@ -72,7 +72,7 @@ private val ms = mapOf(
 
 fun tr(key: String): String {
     val m = if (Store.lang == "ms") ms else en
-    return m[key] ?: key
+    return m[key] ?: (if (Store.lang == "ms") extraMs else extraEn)[key] ?: key
 }
 
 fun fmtTime(t: Long, pattern: String): String =
